@@ -72,6 +72,70 @@ button, select, input { font: inherit; }
   margin: 0 auto;
 }
 
+/* Keyframes & Motion System */
+@keyframes navDrop {
+  from { opacity: 0; transform: translateY(-14px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes heroZoom {
+  from { opacity: 0; transform: scale(1.045); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes waveDrift {
+  0%, 100% { transform: scale(1.04) translate3d(0, 0, 0); }
+  50% { transform: scale(1.075) translate3d(-0.6%, -0.8%, 0); }
+}
+
+@keyframes pulseRing {
+  0%, 100% { box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.28); }
+  50% { box-shadow: 0 0 0 7px rgba(74, 222, 128, 0.04); }
+}
+
+@keyframes badgePop {
+  0% { transform: scale(0.9); opacity: 0.65; }
+  65% { transform: scale(1.06); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes kpiFlash {
+  0% { box-shadow: 0 0 0 0 rgba(14, 52, 96, 0.22), var(--shadow-card); }
+  50% { box-shadow: 0 0 0 4px rgba(14, 52, 96, 0.14), var(--shadow-card); }
+  100% { box-shadow: var(--shadow-card); }
+}
+
+@keyframes drawPath {
+  from { stroke-dashoffset: var(--path-len, 1200); }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes areaFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* Scroll reveal utility */
+.reveal {
+  opacity: 0;
+  transform: translateY(20px);
+  transition:
+    opacity 0.62s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.62s cubic-bezier(0.16, 1, 0.3, 1);
+  transition-delay: var(--delay, 0ms);
+  will-change: opacity, transform;
+}
+
+.reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
 /* Floating obsidian pill navbar (inspired by UI-elements/ideas/HYTnQCrbUAA2v99.jpeg) */
 .nav-wrap {
   position: sticky;
@@ -96,6 +160,7 @@ button, select, input { font: inherit; }
   -webkit-backdrop-filter: blur(14px);
   box-shadow: var(--shadow-nav);
   color: #f6f3eb;
+  animation: navDrop 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .nav-brand {
@@ -124,10 +189,31 @@ button, select, input { font: inherit; }
 }
 
 .nav-links a {
-  transition: color 0.16s ease;
+  position: relative;
+  padding: 3px 0;
+  transition: color 0.18s ease;
   white-space: nowrap;
 }
-.nav-links a:hover { color: #ffffff; }
+.nav-links a::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 1.5px;
+  border-radius: 2px;
+  background: var(--amber-bright);
+  transform: scaleX(0);
+  transform-origin: center;
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.nav-links a:hover,
+.nav-links a.active-link {
+  color: #ffffff;
+}
+.nav-links a.active-link::after {
+  transform: scaleX(1);
+}
 
 .nav-cta {
   display: inline-flex;
@@ -164,6 +250,7 @@ button, select, input { font: inherit; }
   border: 1px solid rgba(14, 52, 96, 0.22);
   background: #0d2a4e;
   box-shadow: 0 24px 54px -26px rgba(14, 52, 96, 0.42);
+  animation: heroZoom 0.85s cubic-bezier(0.16, 1, 0.3, 1) 0.06s both;
 }
 
 .hero-frame img {
@@ -172,6 +259,8 @@ button, select, input { font: inherit; }
   object-fit: cover;
   object-position: center 62%;
   display: block;
+  animation: waveDrift 24s ease-in-out infinite;
+  will-change: transform;
 }
 
 .hero-scrim {
@@ -219,6 +308,7 @@ button, select, input { font: inherit; }
   border-radius: 50%;
   background: #4ade80;
   box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.25);
+  animation: pulseRing 2.4s ease-in-out infinite;
 }
 
 .hero-caption {
@@ -249,10 +339,15 @@ button, select, input { font: inherit; }
   letter-spacing: -0.055em;
   line-height: 1.02;
   color: var(--ink);
+  animation: fadeUp 0.72s cubic-bezier(0.16, 1, 0.3, 1) 0.16s both;
 }
 
 .hero-split h1 span {
   color: var(--indigo);
+}
+
+.hero-deck {
+  animation: fadeUp 0.72s cubic-bezier(0.16, 1, 0.3, 1) 0.26s both;
 }
 
 .hero-deck p {
@@ -352,6 +447,13 @@ button, select, input { font: inherit; }
   display: flex;
   flex-direction: column;
   gap: 10px;
+  transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.24s ease, box-shadow 0.24s ease;
+}
+
+.finding-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(14, 52, 96, 0.32);
+  box-shadow: 0 20px 40px -24px rgba(14, 52, 96, 0.28);
 }
 
 .finding-num {
@@ -556,6 +658,16 @@ select:focus { outline: 2px solid var(--indigo); outline-offset: 1px; }
   border-radius: var(--radius-md);
   padding: 15px 16px;
   box-shadow: var(--shadow-card);
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.25s ease;
+}
+
+.kpi:hover {
+  transform: translateY(-2px);
+  border-color: rgba(14, 52, 96, 0.28);
+}
+
+.kpi.is-pulsing {
+  animation: kpiFlash 0.42s ease-out;
 }
 
 .kpi .k-lbl {
@@ -615,6 +727,12 @@ th:last-child { border-radius: 0 8px 8px 0; color: var(--indigo); background: va
 
 td:first-child { font-weight: 560; color: var(--ink); }
 td:last-child { background: rgba(14, 52, 96, 0.035); }
+tbody tr {
+  transition: background 0.16s ease;
+}
+tbody tr:hover td:not(:last-child) {
+  background: rgba(243, 238, 227, 0.55);
+}
 tbody tr:last-child td { border-bottom: none; }
 
 .badge {
@@ -628,6 +746,11 @@ tbody tr:last-child td { border-bottom: none; }
   border: 1px solid transparent;
   white-space: nowrap;
   flex-shrink: 0;
+  transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.badge.pop {
+  animation: badgePop 0.32s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .badge.pass { background: var(--pass-bg); color: var(--pass); border-color: var(--pass-line); }
@@ -648,6 +771,18 @@ svg.chart {
   border-radius: 10px;
 }
 
+.chart-line-anim {
+  animation: drawPath 0.58s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.chart-area-anim {
+  animation: areaFade 0.52s ease-out 0.12s both;
+}
+
+.chart-dot {
+  transition: r 0.16s cubic-bezier(0.16, 1, 0.3, 1), stroke-width 0.16s ease;
+}
+
 .chart-tooltip {
   position: absolute;
   pointer-events: none;
@@ -658,9 +793,15 @@ svg.chart {
   font: 500 11.5px/1.45 "Mono", monospace;
   box-shadow: 0 10px 24px -8px rgba(10, 22, 40, 0.5);
   opacity: 0;
-  transition: opacity 0.12s ease;
+  transform: translateY(4px);
+  transition: opacity 0.16s ease, transform 0.16s cubic-bezier(0.16, 1, 0.3, 1);
   z-index: 10;
   white-space: nowrap;
+}
+
+.chart-tooltip.visible {
+  opacity: 1;
+  transform: translateY(0);
 }
 
 .legend {
@@ -838,10 +979,24 @@ svg.chart {
 
 .footer-art img {
   width: 100%;
-  height: 100%;
+  height: 112%;
   object-fit: cover;
   object-position: center 78%;
   display: block;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+  .reveal {
+    opacity: 1 !important;
+    transform: none !important;
+  }
 }
 
 .footer-art::before {

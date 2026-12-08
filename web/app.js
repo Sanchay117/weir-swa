@@ -1,10 +1,51 @@
 const PRESETS = {
   default: { k: 0.85, boot: 40, lock: 14, regime: "regime_b", gates: "alternating" },
-  wash_break: { k: 1.20, boot: 40, lock: 14, regime: "regime_b", gates: "alternating" },
+  wash_break: { k: 1.2, boot: 40, lock: 14, regime: "regime_b", gates: "alternating" },
   sybil_break: { k: 0.85, boot: 130, lock: 14, regime: "regime_b", gates: "alternating" },
   flash_break: { k: 0.85, boot: 40, lock: 4, regime: "regime_b", gates: "alternating" },
   paradox: { k: 0.85, boot: 40, lock: 14, regime: "regime_a", gates: "all_pass" },
 };
+
+const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// Track previous KPI numeric values & row pass states for smooth tweening & badge pop
+const kpiState = {
+  passed: 6,
+  wash: -19.6,
+  sybil: -63.0,
+  q11: 8.0,
+};
+let prevRowPasses = null;
+
+function tweenNumber(el, fromVal, toVal, formatter, duration = 260) {
+  if (prefersReducedMotion || Math.abs(toVal - fromVal) < 0.01) {
+    el.textContent = formatter(toVal);
+    return;
+  }
+  const start = performance.now();
+  const card = el.closest(".kpi");
+  if (card) {
+    card.classList.remove("is-pulsing");
+    void card.offsetWidth;
+    card.classList.add("is-pulsing");
+  }
+  function tick(now) {
+    const t = Math.min(1, (now - start) / duration);
+    const eased = 1 - Math.pow(1 - t, 3);
+    el.textContent = formatter(fromVal + (toVal - fromVal) * eased);
+    if (t < 1) requestAnimationFrame(tick);
+    else el.textContent = formatter(toVal);
+  }
+  requestAnimationFrame(tick);
+}
+
+function updateRangeFill(input) {
+  const min = parseFloat(input.min);
+  const max = parseFloat(input.max);
+  const val = parseFloat(input.value);
+  const pct = ((val - min) / (max - min)) * 100;
+  input.style.background = `linear-gradient(to right, #0e3460 0%, #0e3460 ${pct}%, #ddd6c7 ${pct}%, #ddd6c7 100%)`;
+}
 
 function computeBudgetRows(scenario) {
   const rows = [];
@@ -32,7 +73,6 @@ function computeBudgetRows(scenario) {
 }
 
 function simulateWeirLive(k, bootFrac, minLockDays) {
-  // 1. Wash-trading ROI (8k burn/period, alpha_burn=0.80, 10 periods)
   let bEma = 0;
   let wRev = 0;
   let wCost = 500;
@@ -43,7 +83,6 @@ function simulateWeirLive(k, bootFrac, minLockDays) {
   }
   const washRoi = ((wRev - wCost) / wCost) * 100;
 
-  // 2. Negative-EMA Griefing (Bittensor Spec 440 reproduction)
   const weirSeries = [];
   const taoSeries = [];
   let taoEma = 0;
@@ -52,7 +91,8 @@ function simulateWeirLive(k, bootFrac, minLockDays) {
     const flow = p === 0 ? 100000 : p === 1 ? 300000 : p === 3 ? -300000 : 0;
     taoEma = 0.25 * flow + 0.75 * taoEma;
     weirEma = Math.max(0, 0.25 * flow + 0.75 * weirEma);
-    const taoShare = Math.max(0, taoEma) > 0 ? Math.min(100, (Math.max(0, taoEma) / (Math.max(0, taoEma) + 25000)) * 100) : 0;
+    const taoShare =
+      Math.max(0, taoEma) > 0 ? Math.min(100, (Math.max(0, taoEma) / (Math.max(0, taoEma) + 25000)) * 100) : 0;
     const weirScore = weirEma + 0.15 * 100000;
     const weirShare = Math.min(100, (weirScore / (weirScore + 40000)) * 100);
     taoSeries.push(taoShare);
@@ -60,16 +100,13 @@ function simulateWeirLive(k, bootFrac, minLockDays) {
   }
   const weirDead = weirSeries.slice(3).filter((v) => v <= 0.1).length;
 
-  // 3. Flash-lock ROI (2-day borrow across 7-day HOLD)
   const flashBlocked = minLockDays >= 14;
   const flashRoi = flashBlocked ? -100.0 : minLockDays < 7 ? 1580.0 : k * 100 - 100;
 
-  // 4. Sybil 4-slot squatting (500 + 1000 + 2000 + 4000 = 7500 FIL burn)
   const sybilBurn = 7500;
   const sybilRev = sybilBurn * bootFrac;
   const sybilRoi = ((sybilRev - (sybilBurn + 600)) / (sybilBurn + 600)) * 100;
 
-  // 5. Cartel bribery (75% lock share, 2k real fees, 4.8k bribe/period)
   let cEma = 0;
   let cRev = 0;
   let cCost = 1000;
@@ -80,7 +117,6 @@ function simulateWeirLive(k, bootFrac, minLockDays) {
   }
   const cartelRoi = ((cRev - cCost) / cCost) * 100;
 
-  // 6. Cold-start survival (0 fees in P1-P2)
   const coldZeros = bootFrac > 0.01 ? 0 : 2;
   const coldPass = coldZeros === 0 && bootFrac <= 0.5;
 
@@ -103,11 +139,21 @@ function simulateWeirLive(k, bootFrac, minLockDays) {
   };
 }
 
-function badge(pass, text) {
-  return `<span class="badge ${pass ? "pass" : "fail"}">${pass ? "PASS" : "FAIL"} ${text}</span>`;
+function badge(pass, text, pop = false) {
+  return `<span class="badge ${pass ? "pass" : "fail"}${pop ? " pop" : ""}">${pass ? "PASS" : "FAIL"} ${text}</span>`;
 }
 
-function drawInteractiveChart({ svgId, tooltipId, labels, seriesList, yMax, yUnit, markerIndex, markerLabel }) {
+function drawInteractiveChart({
+  svgId,
+  tooltipId,
+  labels,
+  seriesList,
+  yMax,
+  yUnit,
+  markerIndex,
+  markerLabel,
+  animateLines = false,
+}) {
   const svg = document.getElementById(svgId);
   const tip = document.getElementById(tooltipId);
   const W = 760;
@@ -137,7 +183,6 @@ function drawInteractiveChart({ svgId, tooltipId, labels, seriesList, yMax, yUni
 
   let html = defs;
 
-  // Gridlines
   for (let g = 0; g <= 4; g++) {
     const y = padT + (plotH * g) / 4;
     const v = Math.round(yMax * (1 - g / 4));
@@ -145,7 +190,6 @@ function drawInteractiveChart({ svgId, tooltipId, labels, seriesList, yMax, yUni
     html += `<text x="${padL - 9}" y="${y + 4}" fill="#5d6a79" font-family="Mono, monospace" font-size="10.5" text-anchor="end">${v}${yUnit}</text>`;
   }
 
-  // Optional vertical event marker
   if (typeof markerIndex === "number") {
     const mx = xAt(markerIndex);
     html += `<line x1="${mx}" y1="${padT}" x2="${mx}" y2="${padT + plotH}" stroke="#c97a1b" stroke-width="1.3" stroke-dasharray="4,4"/>`;
@@ -153,26 +197,35 @@ function drawInteractiveChart({ svgId, tooltipId, labels, seriesList, yMax, yUni
     html += `<text x="${mx}" y="15.5" fill="#a15c07" font-family="Mono, monospace" font-size="9.5" font-weight="600" text-anchor="middle">${markerLabel}</text>`;
   }
 
-  // X-axis labels
   labels.forEach((lbl, idx) => {
     const x = xAt(idx);
     html += `<text x="${x}" y="${H - 11}" fill="#5d6a79" font-family="Mono, monospace" font-size="10.5" text-anchor="middle">${lbl}</text>`;
   });
 
-  // Area fills & polylines
   seriesList.forEach((s, i) => {
-    const pts = s.data.map((v, idx) => `${xAt(idx).toFixed(1)},${yAt(v).toFixed(1)}`);
+    const coords = s.data.map((v, idx) => [xAt(idx), yAt(v)]);
+    const pts = coords.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`);
+    let pathLen = 0;
+    for (let j = 1; j < coords.length; j++) {
+      pathLen += Math.hypot(coords[j][0] - coords[j - 1][0], coords[j][1] - coords[j - 1][1]);
+    }
+    const lenAttr = Math.ceil(pathLen + 20);
+
     if (s.fill) {
       const areaPts = `${xAt(0).toFixed(1)},${(padT + plotH).toFixed(1)} ${pts.join(" ")} ${xAt(n - 1).toFixed(1)},${(padT + plotH).toFixed(1)}`;
-      html += `<polygon fill="url(#${svgId}-grad-${i})" points="${areaPts}"/>`;
+      html += `<polygon class="${animateLines ? "chart-area-anim" : ""}" fill="url(#${svgId}-grad-${i})" points="${areaPts}"/>`;
     }
-    html += `<polyline fill="none" stroke="${s.color}" stroke-width="${s.width || 2.5}" stroke-linecap="round" stroke-linejoin="round" ${s.dash ? 'stroke-dasharray="5,5"' : ""} points="${pts.join(" ")}"/>`;
-    s.data.forEach((v, idx) => {
-      html += `<circle cx="${xAt(idx).toFixed(1)}" cy="${yAt(v).toFixed(1)}" r="3.4" fill="#fffdf8" stroke="${s.color}" stroke-width="2"/>`;
+    const dashStyle = s.dash
+      ? 'stroke-dasharray="5,5"'
+      : animateLines
+        ? `stroke-dasharray="${lenAttr}" style="--path-len:${lenAttr}"`
+        : "";
+    html += `<polyline class="${animateLines && !s.dash ? "chart-line-anim" : ""}" fill="none" stroke="${s.color}" stroke-width="${s.width || 2.5}" stroke-linecap="round" stroke-linejoin="round" ${dashStyle} points="${pts.join(" ")}"/>`;
+    coords.forEach(([x, y], idx) => {
+      html += `<circle class="chart-dot" data-col="${idx}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.4" fill="#fffdf8" stroke="${s.color}" stroke-width="2"/>`;
     });
   });
 
-  // Hover guide line & interactive hit columns
   html += `<line id="${svgId}-guide" x1="0" y1="${padT}" x2="0" y2="${padT + plotH}" stroke="#0e3460" stroke-width="1" stroke-opacity="0" stroke-dasharray="3,3"/>`;
   const colW = plotW / Math.max(1, n - 1);
   labels.forEach((lbl, idx) => {
@@ -185,6 +238,8 @@ function drawInteractiveChart({ svgId, tooltipId, labels, seriesList, yMax, yUni
   svg.innerHTML = html;
 
   const guide = svg.querySelector(`#${svgId}-guide`);
+  const dots = svg.querySelectorAll(".chart-dot");
+
   svg.querySelectorAll(".hit-col").forEach((rect) => {
     rect.addEventListener("mouseenter", () => {
       const idx = parseInt(rect.dataset.idx, 10);
@@ -192,6 +247,11 @@ function drawInteractiveChart({ svgId, tooltipId, labels, seriesList, yMax, yUni
       guide.setAttribute("x1", cx);
       guide.setAttribute("x2", cx);
       guide.setAttribute("stroke-opacity", "0.45");
+      dots.forEach((d) => {
+        const isHit = parseInt(d.dataset.col, 10) === idx;
+        d.setAttribute("r", isHit ? "5.4" : "3.2");
+        d.setAttribute("stroke-width", isHit ? "2.6" : "2");
+      });
       const lines = seriesList
         .map((s) => `<span style="color:${s.tipColor || s.color}">${s.name}: ${s.data[idx].toFixed(1)}${yUnit}</span>`)
         .join("<br>");
@@ -200,13 +260,17 @@ function drawInteractiveChart({ svgId, tooltipId, labels, seriesList, yMax, yUni
       tip.style.left = pctX > 0.68 ? "auto" : `${Math.min(72, pctX * 100 + 2)}%`;
       tip.style.right = pctX > 0.68 ? `${Math.max(4, (1 - pctX) * 100 + 2)}%` : "auto";
       tip.style.top = "14px";
-      tip.style.opacity = "1";
+      tip.classList.add("visible");
     });
   });
 
   svg.addEventListener("mouseleave", () => {
     guide.setAttribute("stroke-opacity", "0");
-    tip.style.opacity = "0";
+    dots.forEach((d) => {
+      d.setAttribute("r", "3.4");
+      d.setAttribute("stroke-width", "2");
+    });
+    tip.classList.remove("visible");
   });
 }
 
@@ -224,12 +288,19 @@ function updateActivePresetHighlight(k, boot, lock, regime, gates) {
   });
 }
 
-function render() {
-  const k = parseFloat(document.getElementById("inp-k").value);
-  const bootPct = parseInt(document.getElementById("inp-boot").value, 10);
-  const lockDays = parseInt(document.getElementById("inp-lock").value, 10);
+function render(animateCharts = false) {
+  const inpK = document.getElementById("inp-k");
+  const inpBoot = document.getElementById("inp-boot");
+  const inpLock = document.getElementById("inp-lock");
+  const k = parseFloat(inpK.value);
+  const bootPct = parseInt(inpBoot.value, 10);
+  const lockDays = parseInt(inpLock.value, 10);
   const regime = document.getElementById("inp-regime").value;
   const gates = document.getElementById("inp-gates").value;
+
+  updateRangeFill(inpK);
+  updateRangeFill(inpBoot);
+  updateRangeFill(inpLock);
 
   document.getElementById("val-k").textContent = k.toFixed(2);
   document.getElementById("val-boot").textContent = `${bootPct}%`;
@@ -252,20 +323,27 @@ function render() {
   ].filter(Boolean).length;
 
   const kpiPass = document.getElementById("kpi-pass");
-  kpiPass.textContent = `${passedCount} / 6`;
   kpiPass.className = "k-val " + (passedCount === 6 ? "pass-txt" : passedCount >= 4 ? "warn-txt" : "fail-txt");
+  tweenNumber(kpiPass, kpiState.passed, passedCount, (v) => `${Math.round(v)} / 6`, 220);
+  kpiState.passed = passedCount;
 
   const kpiWash = document.getElementById("kpi-wash");
-  kpiWash.textContent = `${sim.washRoi >= 0 ? "+" : ""}${sim.washRoi.toFixed(1)}%`;
   kpiWash.className = "k-val " + (sim.washPass ? "pass-txt" : "fail-txt");
+  tweenNumber(kpiWash, kpiState.wash, sim.washRoi, (v) => `${v >= 0 ? "+" : ""}${v.toFixed(1)}%`);
+  kpiState.wash = sim.washRoi;
 
   const kpiSybil = document.getElementById("kpi-sybil");
-  kpiSybil.textContent = `${sim.sybilRoi >= 0 ? "+" : ""}${sim.sybilRoi.toFixed(1)}%`;
   kpiSybil.className = "k-val " + (sim.sybilPass ? "pass-txt" : "fail-txt");
+  tweenNumber(kpiSybil, kpiState.sybil, sim.sybilRoi, (v) => `${v >= 0 ? "+" : ""}${v.toFixed(1)}%`);
+  kpiState.sybil = sim.sybilRoi;
 
   const kpiQ11 = document.getElementById("kpi-q11");
-  kpiQ11.textContent = `${q11Val.toFixed(1)}%`;
   kpiQ11.className = "k-val " + (q11Val > 0 ? "pass-txt" : "fail-txt");
+  tweenNumber(kpiQ11, kpiState.q11, q11Val, (v) => `${v.toFixed(1)}%`);
+  kpiState.q11 = q11Val;
+
+  const currPasses = [sim.washPass, sim.spiralPass, sim.flashPass, sim.sybilPass, sim.cartelPass, sim.coldPass];
+  const didFlip = (i) => prevRowPasses !== null && prevRowPasses[i] !== currPasses[i];
 
   const rows = [
     [
@@ -274,7 +352,7 @@ function render() {
       badge(false, "+1675%"),
       badge(false, "+1675%"),
       badge(true, "-45%"),
-      badge(sim.washPass, `${sim.washRoi >= 0 ? "+" : ""}${sim.washRoi.toFixed(0)}%`),
+      badge(sim.washPass, `${sim.washRoi >= 0 ? "+" : ""}${sim.washRoi.toFixed(0)}%`, didFlip(0)),
     ],
     [
       "2. Neg-EMA Spiral",
@@ -282,7 +360,7 @@ function render() {
       badge(false, "6/7 dead"),
       badge(true, "0/7"),
       badge(true, "0/7"),
-      badge(sim.spiralPass, `${sim.weirDead}/7 dead`),
+      badge(sim.spiralPass, `${sim.weirDead}/7 dead`, didFlip(1)),
     ],
     [
       "3. Flash-Lock (7d Hold)",
@@ -290,7 +368,11 @@ function render() {
       badge(false, "+1903%"),
       badge(false, "+1903%"),
       badge(true, "-100%"),
-      badge(sim.flashPass, sim.flashBlocked ? "REVERT" : `${sim.flashRoi >= 0 ? "+" : ""}${sim.flashRoi.toFixed(0)}%`),
+      badge(
+        sim.flashPass,
+        sim.flashBlocked ? "REVERT" : `${sim.flashRoi >= 0 ? "+" : ""}${sim.flashRoi.toFixed(0)}%`,
+        didFlip(2)
+      ),
     ],
     [
       "4. Sybil 4-Slot Squatting",
@@ -298,7 +380,7 @@ function render() {
       badge(false, "+872%"),
       badge(false, "+872%"),
       badge(true, "-100%"),
-      badge(sim.sybilPass, `${sim.sybilRoi >= 0 ? "+" : ""}${sim.sybilRoi.toFixed(0)}%`),
+      badge(sim.sybilPass, `${sim.sybilRoi >= 0 ? "+" : ""}${sim.sybilRoi.toFixed(0)}%`, didFlip(3)),
     ],
     [
       "5. 75% Cartel Bribery",
@@ -306,7 +388,7 @@ function render() {
       badge(false, "+113%"),
       badge(false, "+113%"),
       badge(true, "-83%"),
-      badge(sim.cartelPass, `${sim.cartelRoi >= 0 ? "+" : ""}${sim.cartelRoi.toFixed(0)}%`),
+      badge(sim.cartelPass, `${sim.cartelRoi >= 0 ? "+" : ""}${sim.cartelRoi.toFixed(0)}%`, didFlip(4)),
     ],
     [
       "6. Cold-Start Survival",
@@ -314,9 +396,11 @@ function render() {
       badge(false, "0-fee farm"),
       badge(false, "0-fee farm"),
       badge(false, "2/6 zero"),
-      badge(sim.coldPass, `${sim.coldZeros}/6 zero`),
+      badge(sim.coldPass, `${sim.coldZeros}/6 zero`, didFlip(5)),
     ],
   ];
+  prevRowPasses = currPasses;
+
   document.getElementById("matrix-body").innerHTML = rows
     .map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`)
     .join("");
@@ -333,6 +417,7 @@ function render() {
     yUnit: "%",
     markerIndex: 3,
     markerLabel: "P3: 300k Whale Dump",
+    animateLines: animateCharts && !prefersReducedMotion,
   });
 
   drawInteractiveChart({
@@ -341,14 +426,111 @@ function render() {
     labels: budgets.map((b) => `Q${b.q}`),
     seriesList: [
       { name: "Raw Burn Residual", color: "#7c8896", tipColor: "#cbd5e1", data: budgets.map((b) => b.rawMax), dash: true, width: 1.8 },
-      { name: "Regime A (Pure Residual)", color: "#b42318", tipColor: "#f87171", data: budgets.map((b) => b.regA), width: regime === "regime_a" ? 3 : 1.9, fill: regime === "regime_a" },
-      { name: "Regime B (4pp Carve-Out)", color: "#0e3460", tipColor: "#60a5fa", data: budgets.map((b) => b.regB), width: regime === "regime_b" ? 3 : 1.9, fill: regime === "regime_b" },
+      {
+        name: "Regime A (Pure Residual)",
+        color: "#b42318",
+        tipColor: "#f87171",
+        data: budgets.map((b) => b.regA),
+        width: regime === "regime_a" ? 3 : 1.9,
+        fill: regime === "regime_a",
+      },
+      {
+        name: "Regime B (4pp Carve-Out)",
+        color: "#0e3460",
+        tipColor: "#60a5fa",
+        data: budgets.map((b) => b.regB),
+        width: regime === "regime_b" ? 3 : 1.9,
+        fill: regime === "regime_b",
+      },
     ],
     yMax: 45,
     yUnit: "%",
     markerIndex: 10,
     markerLabel: "Q11: w1+w2 = 100%",
+    animateLines: animateCharts && !prefersReducedMotion,
   });
+}
+
+// Scroll-reveal choreography & active-section nav highlight
+function initMotion() {
+  const revealTargets = document.querySelectorAll(
+    ".section-head, .finding-card, .presets-bar, .kpi, .card, .term-card, .footer-inner"
+  );
+  revealTargets.forEach((el, idx) => {
+    el.classList.add("reveal");
+    if (el.classList.contains("finding-card") || el.classList.contains("kpi") || el.classList.contains("term-card")) {
+      const siblings = Array.from(el.parentElement.children);
+      el.style.setProperty("--delay", `${siblings.indexOf(el) * 75}ms`);
+    } else if (idx > 0) {
+      el.style.setProperty("--delay", "40ms");
+    }
+  });
+
+  if (prefersReducedMotion || !("IntersectionObserver" in window)) {
+    revealTargets.forEach((el) => el.classList.add("is-visible"));
+    return;
+  }
+
+  let chartsDrawn = false;
+  const observer = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("is-visible");
+          if (!chartsDrawn && (entry.target.id === "taoflow" || entry.target.id === "headroom")) {
+            chartsDrawn = true;
+            render(true);
+          }
+          observer.unobserve(entry.target);
+        }
+      });
+    },
+    { threshold: 0.1, rootMargin: "0px 0px -30px 0px" }
+  );
+  revealTargets.forEach((el) => observer.observe(el));
+
+  // Active nav link observer
+  const navLinks = Array.from(document.querySelectorAll(".nav-links a"));
+  const sections = navLinks
+    .map((a) => document.querySelector(a.getAttribute("href")))
+    .filter(Boolean);
+
+  const sectionObserver = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          const id = `#${entry.target.id}`;
+          navLinks.forEach((a) => a.classList.toggle("active-link", a.getAttribute("href") === id));
+        }
+      });
+    },
+    { rootMargin: "-35% 0px -55% 0px" }
+  );
+  sections.forEach((s) => sectionObserver.observe(s));
+
+  // Gentle scroll-linked parallax on the woodblock footer ridge
+  const footerImg = document.querySelector(".footer-art img");
+  if (footerImg) {
+    let ticking = false;
+    window.addEventListener(
+      "scroll",
+      () => {
+        if (ticking) return;
+        ticking = true;
+        requestAnimationFrame(() => {
+          const rect = footerImg.parentElement.getBoundingClientRect();
+          const vh = window.innerHeight || 800;
+          if (rect.top < vh && rect.bottom > 0) {
+            const progress = (vh - rect.top) / (vh + rect.height);
+            const shift = (progress - 0.5) * -28;
+            footerImg.style.transform = `translate3d(0, ${shift.toFixed(1)}px, 0)`;
+          }
+          ticking = false;
+        });
+      },
+      { passive: true }
+    );
+  }
 }
 
 document.querySelectorAll(".preset-btn").forEach((btn) => {
@@ -360,12 +542,16 @@ document.querySelectorAll(".preset-btn").forEach((btn) => {
     document.getElementById("inp-lock").value = p.lock;
     document.getElementById("inp-regime").value = p.regime;
     document.getElementById("inp-gates").value = p.gates;
-    render();
+    render(true);
   });
 });
 
-["inp-k", "inp-boot", "inp-lock", "inp-regime", "inp-gates"].forEach((id) => {
-  document.getElementById(id).addEventListener("input", render);
+["inp-k", "inp-boot", "inp-lock"].forEach((id) => {
+  document.getElementById(id).addEventListener("input", () => render(false));
+});
+
+["inp-regime", "inp-gates"].forEach((id) => {
+  document.getElementById(id).addEventListener("change", () => render(true));
 });
 
 document.querySelectorAll(".copy-btn").forEach((btn) => {
@@ -374,9 +560,12 @@ document.querySelectorAll(".copy-btn").forEach((btn) => {
     navigator.clipboard?.writeText(text).then(() => {
       const prev = btn.textContent;
       btn.textContent = "Copied";
-      setTimeout(() => { btn.textContent = prev; }, 1400);
+      setTimeout(() => {
+        btn.textContent = prev;
+      }, 1400);
     });
   });
 });
 
-render();
+render(true);
+initMotion();
