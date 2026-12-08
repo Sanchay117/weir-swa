@@ -24,3 +24,19 @@ jobs:
           submodules: recursive
       - uses: foundry-rs/foundry-toolchain@v1
       - run: forge test --root contracts -vv
+      - run: python3 contracts/tools/storage_layout.py --check
+
+  halmos-symbolic:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: foundry-rs/foundry-toolchain@v1
+      - run: pip install halmos==0.1.13
+      - name: Run Halmos formal symbolic proofs
+        working-directory: contracts
+        run: halmos --contract WeirSymbolicCheck --solver-timeout-assertion 60000
