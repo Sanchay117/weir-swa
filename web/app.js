@@ -39,12 +39,18 @@ function tweenNumber(el, fromVal, toVal, formatter, duration = 260) {
   requestAnimationFrame(tick);
 }
 
+function isDarkTheme() {
+  return document.documentElement.getAttribute("data-theme") === "dark";
+}
+
 function updateRangeFill(input) {
   const min = parseFloat(input.min);
   const max = parseFloat(input.max);
   const val = parseFloat(input.value);
   const pct = ((val - min) / (max - min)) * 100;
-  input.style.background = `linear-gradient(to right, #0e3460 0%, #0e3460 ${pct}%, #ddd6c7 ${pct}%, #ddd6c7 100%)`;
+  const activeCol = isDarkTheme() ? "#60a5fa" : "#0e3460";
+  const trackCol = isDarkTheme() ? "#213247" : "#ddd6c7";
+  input.style.background = `linear-gradient(to right, ${activeCol} 0%, ${activeCol} ${pct}%, ${trackCol} ${pct}%, ${trackCol} 100%)`;
 }
 
 function computeBudgetRows(scenario) {
@@ -183,23 +189,32 @@ function drawInteractiveChart({
 
   let html = defs;
 
+  const dark = isDarkTheme();
+  const gridCol = dark ? "#223349" : "#e3dccd";
+  const axisCol = dark ? "#8b9cb2" : "#5d6a79";
+  const markerBg = dark ? "#2a2114" : "#fef4e2";
+  const markerStroke = dark ? "#855b1e" : "#ebd1a0";
+  const markerTxt = dark ? "#fcd34d" : "#a15c07";
+  const dotFill = dark ? "#101a28" : "#fffdf8";
+  const guideCol = dark ? "#93c5fd" : "#0e3460";
+
   for (let g = 0; g <= 4; g++) {
     const y = padT + (plotH * g) / 4;
     const v = Math.round(yMax * (1 - g / 4));
-    html += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#e3dccd" stroke-width="1"/>`;
-    html += `<text x="${padL - 9}" y="${y + 4}" fill="#5d6a79" font-family="Mono, monospace" font-size="10.5" text-anchor="end">${v}${yUnit}</text>`;
+    html += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="${gridCol}" stroke-width="1"/>`;
+    html += `<text x="${padL - 9}" y="${y + 4}" fill="${axisCol}" font-family="Mono, monospace" font-size="10.5" text-anchor="end">${v}${yUnit}</text>`;
   }
 
   if (typeof markerIndex === "number") {
     const mx = xAt(markerIndex);
     html += `<line x1="${mx}" y1="${padT}" x2="${mx}" y2="${padT + plotH}" stroke="#c97a1b" stroke-width="1.3" stroke-dasharray="4,4"/>`;
-    html += `<rect x="${mx - 62}" y="4" width="124" height="17" rx="4" fill="#fef4e2" stroke="#ebd1a0"/>`;
-    html += `<text x="${mx}" y="15.5" fill="#a15c07" font-family="Mono, monospace" font-size="9.5" font-weight="600" text-anchor="middle">${markerLabel}</text>`;
+    html += `<rect x="${mx - 62}" y="4" width="124" height="17" rx="4" fill="${markerBg}" stroke="${markerStroke}"/>`;
+    html += `<text x="${mx}" y="15.5" fill="${markerTxt}" font-family="Mono, monospace" font-size="9.5" font-weight="600" text-anchor="middle">${markerLabel}</text>`;
   }
 
   labels.forEach((lbl, idx) => {
     const x = xAt(idx);
-    html += `<text x="${x}" y="${H - 11}" fill="#5d6a79" font-family="Mono, monospace" font-size="10.5" text-anchor="middle">${lbl}</text>`;
+    html += `<text x="${x}" y="${H - 11}" fill="${axisCol}" font-family="Mono, monospace" font-size="10.5" text-anchor="middle">${lbl}</text>`;
   });
 
   seriesList.forEach((s, i) => {
@@ -222,11 +237,11 @@ function drawInteractiveChart({
         : "";
     html += `<polyline class="${animateLines && !s.dash ? "chart-line-anim" : ""}" fill="none" stroke="${s.color}" stroke-width="${s.width || 2.5}" stroke-linecap="round" stroke-linejoin="round" ${dashStyle} points="${pts.join(" ")}"/>`;
     coords.forEach(([x, y], idx) => {
-      html += `<circle class="chart-dot" data-col="${idx}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.4" fill="#fffdf8" stroke="${s.color}" stroke-width="2"/>`;
+      html += `<circle class="chart-dot" data-col="${idx}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.4" fill="${dotFill}" stroke="${s.color}" stroke-width="2"/>`;
     });
   });
 
-  html += `<line id="${svgId}-guide" x1="0" y1="${padT}" x2="0" y2="${padT + plotH}" stroke="#0e3460" stroke-width="1" stroke-opacity="0" stroke-dasharray="3,3"/>`;
+  html += `<line id="${svgId}-guide" x1="0" y1="${padT}" x2="0" y2="${padT + plotH}" stroke="${guideCol}" stroke-width="1" stroke-opacity="0" stroke-dasharray="3,3"/>`;
   const colW = plotW / Math.max(1, n - 1);
   labels.forEach((lbl, idx) => {
     const cx = xAt(idx);
@@ -405,13 +420,18 @@ function render(animateCharts = false) {
     .map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`)
     .join("");
 
+  const dark = isDarkTheme();
+  const cWeir = dark ? "#4ade80" : "#116940";
+  const cFail = dark ? "#f87171" : "#b42318";
+  const cRegB = dark ? "#60a5fa" : "#0e3460";
+
   drawInteractiveChart({
     svgId: "chart-spiral",
     tooltipId: "tip-spiral",
     labels: ["P0", "P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8", "P9"],
     seriesList: [
-      { name: "Taoflow (Nov 25)", color: "#b42318", tipColor: "#f87171", data: sim.taoSeries, width: 2.3, fill: true },
-      { name: "Weir BA-FLF", color: "#116940", tipColor: "#4ade80", data: sim.weirSeries, width: 2.8, fill: true },
+      { name: "Taoflow (Nov 25)", color: cFail, tipColor: "#f87171", data: sim.taoSeries, width: 2.3, fill: true },
+      { name: "Weir BA-FLF", color: cWeir, tipColor: "#4ade80", data: sim.weirSeries, width: 2.8, fill: true },
     ],
     yMax: 100,
     yUnit: "%",
@@ -428,7 +448,7 @@ function render(animateCharts = false) {
       { name: "Raw Burn Residual", color: "#7c8896", tipColor: "#cbd5e1", data: budgets.map((b) => b.rawMax), dash: true, width: 1.8 },
       {
         name: "Regime A (Pure Residual)",
-        color: "#b42318",
+        color: cFail,
         tipColor: "#f87171",
         data: budgets.map((b) => b.regA),
         width: regime === "regime_a" ? 3 : 1.9,
@@ -436,7 +456,7 @@ function render(animateCharts = false) {
       },
       {
         name: "Regime B (4pp Carve-Out)",
-        color: "#0e3460",
+        color: cRegB,
         tipColor: "#60a5fa",
         data: budgets.map((b) => b.regB),
         width: regime === "regime_b" ? 3 : 1.9,
@@ -567,5 +587,151 @@ document.querySelectorAll(".copy-btn").forEach((btn) => {
   });
 });
 
+// Edge-lit Glass Light Toggle with 9x9 pixel-rebuilding sun <-> moon canvas (drag + click)
+function initGlassThemeToggle() {
+  const btn = document.getElementById("theme-toggle");
+  const canvas = document.getElementById("theme-pixels");
+  if (!btn || !canvas) return;
+  const ctx = canvas.getContext("2d");
+
+  // 9x9 pixel matrices: 0 = off, 1 = dim/crater, 2 = bright
+  const SUN = [
+    [0, 0, 0, 0, 2, 0, 0, 0, 0],
+    [0, 1, 0, 0, 1, 0, 0, 1, 0],
+    [0, 0, 0, 2, 2, 2, 0, 0, 0],
+    [0, 0, 2, 2, 2, 2, 2, 0, 0],
+    [2, 1, 2, 2, 2, 2, 2, 1, 2],
+    [0, 0, 2, 2, 2, 2, 2, 0, 0],
+    [0, 0, 0, 2, 2, 2, 0, 0, 0],
+    [0, 1, 0, 0, 1, 0, 0, 1, 0],
+    [0, 0, 0, 0, 2, 0, 0, 0, 0],
+  ];
+
+  const MOON = [
+    [0, 0, 0, 0, 0, 0, 0, 1, 0],
+    [0, 0, 0, 2, 1, 0, 1, 2, 1],
+    [0, 0, 2, 2, 0, 1, 0, 1, 0],
+    [0, 2, 2, 2, 1, 0, 1, 0, 0],
+    [0, 2, 2, 2, 0, 1, 0, 0, 0],
+    [0, 2, 2, 2, 2, 1, 0, 0, 0],
+    [0, 0, 2, 2, 2, 2, 2, 0, 0],
+    [0, 0, 0, 2, 2, 2, 0, 0, 0],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0],
+  ];
+
+  let progress = 0; // 0 = light (sun), 1 = dark (moon)
+  let animRaf = 0;
+
+  function drawPixels(t) {
+    ctx.clearRect(0, 0, 36, 36);
+    const cell = 4;
+    for (let r = 0; r < 9; r++) {
+      for (let c = 0; c < 9; c++) {
+        // Staggered diagonal wave rebuild across the 9x9 grid
+        const delay = ((r + c) / 16) * 0.35;
+        const localT = Math.min(1, Math.max(0, (t - delay) / 0.65));
+        const sVal = SUN[r][c];
+        const mVal = MOON[r][c];
+        const sA = sVal === 2 ? 1 : sVal === 1 ? 0.55 : 0;
+        const mA = mVal === 2 ? 1 : mVal === 1 ? 0.42 : 0;
+        const alpha = sA * (1 - localT) + mA * localT;
+        if (alpha <= 0.04) continue;
+        // Blend warm lantern gold -> crisp moonlight blue-white
+        const red = Math.round(253 * (1 - localT) + 236 * localT);
+        const grn = Math.round(218 * (1 - localT) + 244 * localT);
+        const blu = Math.round(132 * (1 - localT) + 255 * localT);
+        ctx.fillStyle = `rgba(${red}, ${grn}, ${blu}, ${alpha.toFixed(2)})`;
+        ctx.fillRect(c * cell + 0.5, r * cell + 0.5, cell - 1, cell - 1);
+      }
+    }
+  }
+
+  function applyTheme(dark, animate = true) {
+    document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+    btn.setAttribute("aria-checked", dark ? "true" : "false");
+    btn.classList.toggle("is-dark", dark);
+    try {
+      localStorage.setItem("weir-theme", dark ? "dark" : "light");
+    } catch {}
+
+    const target = dark ? 1 : 0;
+    btn.style.setProperty("--t", String(target));
+
+    if (!animate || prefersReducedMotion) {
+      progress = target;
+      drawPixels(progress);
+    } else {
+      cancelAnimationFrame(animRaf);
+      const from = progress;
+      const start = performance.now();
+      const dur = 340;
+      function step(now) {
+        const u = Math.min(1, (now - start) / dur);
+        const eased = 1 - Math.pow(1 - u, 3);
+        progress = from + (target - from) * eased;
+        drawPixels(progress);
+        if (u < 1) animRaf = requestAnimationFrame(step);
+      }
+      animRaf = requestAnimationFrame(step);
+    }
+    render(false);
+  }
+
+  // Drag + click support matching Glass Light Toggle behavior
+  let dragging = false;
+  let moved = false;
+  let startX = 0;
+  let startProgress = 0;
+
+  btn.addEventListener("pointerdown", (e) => {
+    dragging = true;
+    moved = false;
+    startX = e.clientX;
+    startProgress = progress;
+    btn.setPointerCapture(e.pointerId);
+    btn.classList.add("is-dragging");
+  });
+
+  btn.addEventListener("pointermove", (e) => {
+    if (!dragging) return;
+    const dx = e.clientX - startX;
+    if (Math.abs(dx) > 4) moved = true;
+    if (!moved) return;
+    const next = Math.min(1, Math.max(0, startProgress + dx / 24));
+    progress = next;
+    btn.style.setProperty("--t", next.toFixed(3));
+    btn.classList.toggle("is-dark", next >= 0.5);
+    drawPixels(next);
+  });
+
+  function finishDrag() {
+    if (!dragging) return;
+    dragging = false;
+    btn.classList.remove("is-dragging");
+    if (moved) {
+      applyTheme(progress >= 0.5, true);
+    } else {
+      applyTheme(!isDarkTheme(), true);
+    }
+  }
+
+  btn.addEventListener("pointerup", finishDrag);
+  btn.addEventListener("pointercancel", finishDrag);
+  btn.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      applyTheme(!isDarkTheme(), true);
+    }
+  });
+
+  // Restore saved preference (default Archival Ivory light theme)
+  let saved = "light";
+  try {
+    saved = localStorage.getItem("weir-theme") || "light";
+  } catch {}
+  applyTheme(saved === "dark", false);
+}
+
+initGlassThemeToggle();
 render(true);
 initMotion();
