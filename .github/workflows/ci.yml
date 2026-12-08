@@ -1,0 +1,26 @@
+name: Weir CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  python-sim-and-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install numpy matplotlib pytest
+      - run: python3 -m unittest discover -s tests -v
+      - run: python3 -m weir.cli --out results
+
+  foundry-contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: foundry-rs/foundry-toolchain@v1
+      - run: forge test --root contracts -vv

@@ -1,0 +1,31 @@
+attack,signal,attacker_cost_fil,attacker_revenue_fil,attacker_roi_pct,honest_revenue_fil,honest_zero_periods,burned_to_f099_fil,passed_defense,note
+1_wash_trading,dtao_price_ema,4840.0,85479.8,1666.1,72012.4,0,702669.3,False,Strictly negative ROI requires burn-anchor k < 1.0
+1_wash_trading,taoflow_net_flow,4840.0,85904.8,1674.9,71587.3,0,702669.3,False,Strictly negative ROI requires burn-anchor k < 1.0
+1_wash_trading,vefil_gauge,4840.0,85904.8,1674.9,71587.3,0,702669.3,False,Strictly negative ROI requires burn-anchor k < 1.0
+1_wash_trading,pure_fee_burn,100840.0,55722.0,-44.7,55722.0,0,748717.4,True,Strictly negative ROI requires burn-anchor k < 1.0
+1_wash_trading,weir_ba_flf,100840.0,55425.9,-45.0,52745.5,0,751989.9,True,Strictly negative ROI requires burn-anchor k < 1.0
+2_negative_ema_griefing,dtao_price_ema,2400.0,0.0,-100.0,128296.4,0,915150.3,True,Honest victim starved for 0/7 post-dump periods
+2_negative_ema_griefing,taoflow_net_flow,2400.0,0.0,100.0,6735.9,6,915150.3,False,Honest victim starved for 6/7 post-dump periods
+2_negative_ema_griefing,vefil_gauge,2400.0,0.0,-100.0,100443.5,0,915150.3,True,Honest victim starved for 0/7 post-dump periods
+2_negative_ema_griefing,pure_fee_burn,2400.0,0.0,-100.0,52944.5,0,1007687.4,True,Honest victim starved for 0/7 post-dump periods
+2_negative_ema_griefing,weir_ba_flf,2400.0,0.0,-100.0,52289.4,0,1015254.5,True,Honest victim starved for 0/7 post-dump periods
+3_flash_lock_frontrun,dtao_price_ema,4000.0,82017.8,1950.4,14145.1,0,513696.2,False,Flash locks rejected on-chain: 0/6
+3_flash_lock_frontrun,taoflow_net_flow,4000.0,80135.7,1903.4,16027.1,0,513696.2,False,Flash locks rejected on-chain: 0/6
+3_flash_lock_frontrun,vefil_gauge,4000.0,80135.7,1903.4,16027.1,0,513696.2,False,Flash locks rejected on-chain: 0/6
+3_flash_lock_frontrun,pure_fee_burn,4000.0,0.0,-100.0,32475.4,0,577383.7,True,Flash locks rejected on-chain: 0/6
+3_flash_lock_frontrun,weir_ba_flf,1000.0,0.0,-100.0,31867.5,0,577991.5,True,Flash locks rejected on-chain: 6/6
+4_sybil_slot_squat,dtao_price_ema,9898.5,96170.2,871.6,0.0,0,513697.7,False,Dynamic reg burn totaled 7499 FIL
+4_sybil_slot_squat,taoflow_net_flow,9898.5,96170.2,871.6,0.0,0,513697.7,False,Dynamic reg burn totaled 7499 FIL
+4_sybil_slot_squat,vefil_gauge,9898.5,96170.2,871.6,0.0,0,513697.7,False,Dynamic reg burn totaled 7499 FIL
+4_sybil_slot_squat,pure_fee_burn,9898.5,0.0,-100.0,0.0,0,609867.8,True,Dynamic reg burn totaled 7499 FIL
+4_sybil_slot_squat,weir_ba_flf,9898.5,2999.4,-69.7,0.0,0,606868.4,True,Dynamic reg burn totaled 7499 FIL
+5_cartel_bribery,dtao_price_ema,55400.0,123856.1,123.6,33636.0,0,702669.3,False,Burn-anchor caps cartel to 0.85x real fees regardless of 75% lock share
+5_cartel_bribery,taoflow_net_flow,55400.0,118119.1,113.2,39373.0,0,702669.3,False,Burn-anchor caps cartel to 0.85x real fees regardless of 75% lock share
+5_cartel_bribery,vefil_gauge,55400.0,118119.1,113.2,39373.0,0,702669.3,False,Burn-anchor caps cartel to 0.85x real fees regardless of 75% lock share
+5_cartel_bribery,pure_fee_burn,55400.0,9521.6,-82.8,93860.5,0,756779.3,True,Burn-anchor caps cartel to 0.85x real fees regardless of 75% lock share
+5_cartel_bribery,weir_ba_flf,55400.0,10038.6,-81.9,36917.1,0,813205.7,True,Burn-anchor caps cartel to 0.85x real fees regardless of 75% lock share
+6_cold_start_survival,dtao_price_ema,500.0,9554.5,1810.9,96155.6,0,513694.7,False,"P1-P2 bootstrap=9554.5 FIL, zero_periods=0/6"
+6_cold_start_survival,taoflow_net_flow,500.0,9554.5,1810.9,96155.6,0,513694.7,False,"P1-P2 bootstrap=9554.5 FIL, zero_periods=0/6"
+6_cold_start_survival,vefil_gauge,500.0,9554.5,1810.9,96155.6,0,513694.7,False,"P1-P2 bootstrap=9554.5 FIL, zero_periods=0/6"
+6_cold_start_survival,pure_fee_burn,500.0,0.0,-100.0,10810.3,2,599040.0,False,"P1-P2 bootstrap=0.0 FIL, zero_periods=2/6"
+6_cold_start_survival,weir_ba_flf,500.0,94.4,-81.1,11010.3,0,598840.0,True,"P1-P2 bootstrap=94.4 FIL, zero_periods=0/6"
