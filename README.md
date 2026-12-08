@@ -1,6 +1,8 @@
 # Weir: Automatic New Streams in the Filecoin StreamWeightActor (SWA)
 
-**A Burn-Anchored Floored Lock-Flow (BA-FLF) protocol, exact `f02` schedule verifier, 6-attack multi-agent simulator, and Foundry-tested Solidity `WeirSWA` reference implementation for [FilPGF R&D RFP 5](https://www.filpgf.io/rnd/#rfp-5).**
+**Live Interactive Attack Lab:** [weir-swa.vercel.app](https://weir-swa.vercel.app/) | **Target RFP:** [FilPGF R&D RFP 5](https://www.filpgf.io/rnd/#rfp-5)
+
+**A Burn-Anchored Floored Lock-Flow (BA-FLF) protocol, exact `f02` schedule verifier, 6-attack multi-agent simulator, and Foundry-tested Solidity `WeirSWA` reference implementation.**
 
 > **Zero `f02` network upgrade required.** Core Weir ships purely as an ERC-7201 namespaced upgrade alongside Solstice's existing `StreamWeightActor` volume gate, strictly enforcing every `f02` reward-actor invariant (`sum(w) <= 1e18` at every breakpoint, `MAX_STREAMS = 8`, `MAX_TOMBSTONE_ROWS = 256`, 7-day `HOLD` timelock, unilateral single-multisig veto, and `w2` volume-gate non-interference).
 
