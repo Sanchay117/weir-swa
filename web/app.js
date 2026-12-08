@@ -1,3 +1,5 @@
+import { mountGlassLightToggle } from "./glass-toggle.js";
+
 const PRESETS = {
   default: { k: 0.85, boot: 40, lock: 14, regime: "regime_b", gates: "alternating" },
   wash_break: { k: 1.2, boot: 40, lock: 14, regime: "regime_b", gates: "alternating" },
@@ -587,149 +589,36 @@ document.querySelectorAll(".copy-btn").forEach((btn) => {
   });
 });
 
-// Edge-lit Glass Light Toggle with 9x9 pixel-rebuilding sun <-> moon canvas (drag + click)
+// Mount the real WebGL2 Glass Light Toggle (17x17 spring-physics pixel morph + glass refraction)
 function initGlassThemeToggle() {
-  const btn = document.getElementById("theme-toggle");
-  const canvas = document.getElementById("theme-pixels");
-  if (!btn || !canvas) return;
-  const ctx = canvas.getContext("2d");
+  const canvas = document.getElementById("theme-toggle");
+  if (!canvas) return;
 
-  // 9x9 pixel matrices: 0 = off, 1 = dim/crater, 2 = bright
-  const SUN = [
-    [0, 0, 0, 0, 2, 0, 0, 0, 0],
-    [0, 1, 0, 0, 1, 0, 0, 1, 0],
-    [0, 0, 0, 2, 2, 2, 0, 0, 0],
-    [0, 0, 2, 2, 2, 2, 2, 0, 0],
-    [2, 1, 2, 2, 2, 2, 2, 1, 2],
-    [0, 0, 2, 2, 2, 2, 2, 0, 0],
-    [0, 0, 0, 2, 2, 2, 0, 0, 0],
-    [0, 1, 0, 0, 1, 0, 0, 1, 0],
-    [0, 0, 0, 0, 2, 0, 0, 0, 0],
-  ];
-
-  const MOON = [
-    [0, 0, 0, 0, 0, 0, 0, 1, 0],
-    [0, 0, 0, 2, 1, 0, 1, 2, 1],
-    [0, 0, 2, 2, 0, 1, 0, 1, 0],
-    [0, 2, 2, 2, 1, 0, 1, 0, 0],
-    [0, 2, 2, 2, 0, 1, 0, 0, 0],
-    [0, 2, 2, 2, 2, 1, 0, 0, 0],
-    [0, 0, 2, 2, 2, 2, 2, 0, 0],
-    [0, 0, 0, 2, 2, 2, 0, 0, 0],
-    [0, 0, 0, 0, 0, 0, 0, 0, 0],
-  ];
-
-  let progress = 0; // 0 = light (sun), 1 = dark (moon)
-  let animRaf = 0;
-
-  function drawPixels(t) {
-    ctx.clearRect(0, 0, 36, 36);
-    const cell = 4;
-    for (let r = 0; r < 9; r++) {
-      for (let c = 0; c < 9; c++) {
-        // Staggered diagonal wave rebuild across the 9x9 grid
-        const delay = ((r + c) / 16) * 0.35;
-        const localT = Math.min(1, Math.max(0, (t - delay) / 0.65));
-        const sVal = SUN[r][c];
-        const mVal = MOON[r][c];
-        const sA = sVal === 2 ? 1 : sVal === 1 ? 0.55 : 0;
-        const mA = mVal === 2 ? 1 : mVal === 1 ? 0.42 : 0;
-        const alpha = sA * (1 - localT) + mA * localT;
-        if (alpha <= 0.04) continue;
-        // Blend warm lantern gold -> crisp moonlight blue-white
-        const red = Math.round(253 * (1 - localT) + 236 * localT);
-        const grn = Math.round(218 * (1 - localT) + 244 * localT);
-        const blu = Math.round(132 * (1 - localT) + 255 * localT);
-        ctx.fillStyle = `rgba(${red}, ${grn}, ${blu}, ${alpha.toFixed(2)})`;
-        ctx.fillRect(c * cell + 0.5, r * cell + 0.5, cell - 1, cell - 1);
-      }
-    }
-  }
-
-  function applyTheme(dark, animate = true) {
+  function applyThemeState(dark) {
     document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
-    btn.setAttribute("aria-checked", dark ? "true" : "false");
-    btn.classList.toggle("is-dark", dark);
+    canvas.setAttribute("aria-checked", dark ? "true" : "false");
     try {
       localStorage.setItem("weir-theme", dark ? "dark" : "light");
     } catch {}
-
-    const target = dark ? 1 : 0;
-    btn.style.setProperty("--t", String(target));
-
-    if (!animate || prefersReducedMotion) {
-      progress = target;
-      drawPixels(progress);
-    } else {
-      cancelAnimationFrame(animRaf);
-      const from = progress;
-      const start = performance.now();
-      const dur = 340;
-      function step(now) {
-        const u = Math.min(1, (now - start) / dur);
-        const eased = 1 - Math.pow(1 - u, 3);
-        progress = from + (target - from) * eased;
-        drawPixels(progress);
-        if (u < 1) animRaf = requestAnimationFrame(step);
-      }
-      animRaf = requestAnimationFrame(step);
-    }
     render(false);
   }
 
-  // Drag + click support matching Glass Light Toggle behavior
-  let dragging = false;
-  let moved = false;
-  let startX = 0;
-  let startProgress = 0;
-
-  btn.addEventListener("pointerdown", (e) => {
-    dragging = true;
-    moved = false;
-    startX = e.clientX;
-    startProgress = progress;
-    btn.setPointerCapture(e.pointerId);
-    btn.classList.add("is-dragging");
-  });
-
-  btn.addEventListener("pointermove", (e) => {
-    if (!dragging) return;
-    const dx = e.clientX - startX;
-    if (Math.abs(dx) > 4) moved = true;
-    if (!moved) return;
-    const next = Math.min(1, Math.max(0, startProgress + dx / 24));
-    progress = next;
-    btn.style.setProperty("--t", next.toFixed(3));
-    btn.classList.toggle("is-dark", next >= 0.5);
-    drawPixels(next);
-  });
-
-  function finishDrag() {
-    if (!dragging) return;
-    dragging = false;
-    btn.classList.remove("is-dragging");
-    if (moved) {
-      applyTheme(progress >= 0.5, true);
-    } else {
-      applyTheme(!isDarkTheme(), true);
-    }
-  }
-
-  btn.addEventListener("pointerup", finishDrag);
-  btn.addEventListener("pointercancel", finishDrag);
-  btn.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" || e.key === " ") {
-      e.preventDefault();
-      applyTheme(!isDarkTheme(), true);
-    }
-  });
-
-  // Restore saved preference (default Archival Ivory light theme)
   let saved = "light";
   try {
     saved = localStorage.getItem("weir-theme") || "light";
   } catch {}
-  applyTheme(saved === "dark", false);
+  const initialDark = saved === "dark";
+  applyThemeState(initialDark);
+
+  const mounted = mountGlassLightToggle(canvas, {
+    initialLight: !initialDark,
+    onThemeChange: (isLight) => applyThemeState(!isLight),
+  });
+
+  // Fallback if WebGL2 is unavailable
+  if (!mounted) {
+    canvas.addEventListener("click", () => applyThemeState(!isDarkTheme()));
+  }
 }
 
 initGlassThemeToggle();
