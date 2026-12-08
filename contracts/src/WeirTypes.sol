@@ -41,3 +41,23 @@ struct Share {
     address recipient;
     uint64 share;
 }
+
+library F02Math {
+    function evaluateRecord(WeightRecord memory r, int64 epoch) internal pure returns (uint64) {
+        // int256 safely holds vStart + slope * (epoch - tStart) for ALL int64/uint64 inputs without overflow
+        // (max |slope * delta| <= 2^63 * 2^64 = 2^127 << 2^255).
+        unchecked {
+            int256 delta = int256(epoch) - int256(r.tStart);
+            int256 val = int256(uint256(r.vStart)) + int256(r.slope) * delta;
+            if (val > int256(uint256(r.cap))) return r.cap;
+            if (val < int256(uint256(r.floor))) return r.floor;
+            return uint64(uint256(val));
+        }
+    }
+
+    function asymptoticWeight(WeightRecord memory r) internal pure returns (uint64) {
+        if (r.slope > 0) return r.cap;
+        if (r.slope < 0) return r.floor;
+        return r.vStart;
+    }
+}

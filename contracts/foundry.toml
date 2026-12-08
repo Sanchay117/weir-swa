@@ -14,3 +14,6 @@ remappings = ["forge-std/=lib/forge-std/src/"]
 runs = 64
 depth = 32
 fail_on_revert = false
+
+[lint]
+lint_on_build = false

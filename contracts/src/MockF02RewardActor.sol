@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 pragma solidity ^0.8.28;
 
-import {PendingOp, Share, WeightRecord, WeightRecordUpdate, WeirConstants} from "./WeirTypes.sol";
+import {F02Math, PendingOp, Share, WeightRecord, WeightRecordUpdate, WeirConstants} from "./WeirTypes.sol";
 
 /// @title MockF02RewardActor
 /// @notice Faithful on-chain mock of Filecoin's builtin f02 reward actor stream rules.
@@ -101,17 +101,11 @@ contract MockF02RewardActor {
     // --- Pure exact f02 evaluation & breakpoint envelope checker ---
 
     function evaluateRecord(WeightRecord memory r, int64 epoch) public pure returns (uint64) {
-        int128 delta = int128(epoch) - int128(r.tStart);
-        int128 val = int128(uint128(r.vStart)) + int128(r.slope) * delta;
-        if (val > int128(uint128(r.cap))) return r.cap;
-        if (val < int128(uint128(r.floor))) return r.floor;
-        return uint64(uint128(val));
+        return F02Math.evaluateRecord(r, epoch);
     }
 
     function asymptoticWeight(WeightRecord memory r) public pure returns (uint64) {
-        if (r.slope > 0) return r.cap;
-        if (r.slope < 0) return r.floor;
-        return r.vStart;
+        return F02Math.asymptoticWeight(r);
     }
 
     function _validateRecord(WeightRecord memory r) internal pure {

@@ -36,6 +36,8 @@ jobs:
         with:
           python-version: "3.11"
       - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.7.1
       - run: pip install halmos==0.1.13
       - name: Run Halmos formal symbolic proofs
         working-directory: contracts

@@ -169,7 +169,13 @@ contract WeirSWA {
             return (0, w2Reserved);
         }
         uint64 headroom = WeirConstants.DENOM - w1 - w2Reserved;
-        budget = uint64((uint256(headroom) * rhoBps) / 10_000);
+        if (rhoBps >= 10_000) {
+            budget = headroom;
+        } else {
+            unchecked {
+                budget = uint64((uint256(headroom) * uint256(rhoBps)) / 10_000);
+            }
+        }
         if (carveout > 0 && budget < carveout) {
             budget = headroom < carveout ? headroom : carveout;
         }
@@ -180,14 +186,26 @@ contract WeirSWA {
         pure
         returns (uint64 s0, uint64 s1, uint64 s2, uint64 s3)
     {
-        uint256 sumW = uint256(w0) + uint256(w1) + uint256(w2) + uint256(w3);
-        if (sumW <= budget || sumW == 0) {
-            return (w0, w1, w2, w3);
+        unchecked {
+            uint256 sumW = uint256(w0) + uint256(w1) + uint256(w2) + uint256(w3);
+            if (sumW <= budget || sumW == 0) {
+                return (w0, w1, w2, w3);
+            }
+            // uint64 * uint64 < 2^128 << 2^256 and sumW > budget >= 0; explicit remaining-budget
+            // cap provides defense-in-depth and discharges Z3 QF_BV sum bounds across full 1e18 space.
+            uint64 rem = budget;
+            s0 = uint64((uint256(w0) * uint256(budget)) / sumW);
+            if (s0 > rem) s0 = rem;
+            rem -= s0;
+            s1 = uint64((uint256(w1) * uint256(budget)) / sumW);
+            if (s1 > rem) s1 = rem;
+            rem -= s1;
+            s2 = uint64((uint256(w2) * uint256(budget)) / sumW);
+            if (s2 > rem) s2 = rem;
+            rem -= s2;
+            s3 = uint64((uint256(w3) * uint256(budget)) / sumW);
+            if (s3 > rem) s3 = rem;
         }
-        s0 = uint64((uint256(w0) * budget) / sumW);
-        s1 = uint64((uint256(w1) * budget) / sumW);
-        s2 = uint64((uint256(w2) * budget) / sumW);
-        s3 = uint64((uint256(w3) * budget) / sumW);
     }
 
     function buildClampedRampRecord(uint64 curr, uint64 tgt, uint64 eff, uint64 rampLen)
@@ -520,10 +538,14 @@ contract WeirSWA {
             sumTargets += clamped;
         }
 
-        // Exact integer floor scaling guaranteeing sum(targets) <= budget
+        // Exact integer floor scaling with defense-in-depth remaining budget cap guaranteeing sum(targets) <= budget
         if (sumTargets > budget && sumTargets > 0) {
+            uint64 rem = budget;
             for (uint256 i = 0; i < liveCount; i++) {
-                targets[i] = uint64((uint256(targets[i]) * budget) / sumTargets);
+                uint64 scaled = uint64((uint256(targets[i]) * uint256(budget)) / sumTargets);
+                if (scaled > rem) scaled = rem;
+                targets[i] = scaled;
+                rem -= scaled;
             }
         }
 
