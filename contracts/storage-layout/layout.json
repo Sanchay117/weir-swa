@@ -1,0 +1,329 @@
+[
+  {
+    "name": "weir",
+    "slot": 0,
+    "offset": 0,
+    "type": "struct WeirSWA.WeirStorage",
+    "bytes": 384,
+    "members": [
+      {
+        "name": "gateSteps",
+        "slot": 0,
+        "offset": 0,
+        "type": "uint64",
+        "bytes": 8
+      },
+      {
+        "name": "lastCheckedQuarter",
+        "slot": 0,
+        "offset": 8,
+        "type": "uint64",
+        "bytes": 8
+      },
+      {
+        "name": "pendingWeightUntil",
+        "slot": 0,
+        "offset": 16,
+        "type": "uint64",
+        "bytes": 8
+      },
+      {
+        "name": "maxAutoSlots",
+        "slot": 0,
+        "offset": 24,
+        "type": "uint64",
+        "bytes": 8
+      },
+      {
+        "name": "carveoutWeight",
+        "slot": 1,
+        "offset": 0,
+        "type": "uint64",
+        "bytes": 8
+      },
+      {
+        "name": "rhoBps",
+        "slot": 1,
+        "offset": 8,
+        "type": "uint64",
+        "bytes": 8
+      },
+      {
+        "name": "burnMultipleBps",
+        "slot": 1,
+        "offset": 16,
+        "type": "uint64",
+        "bytes": 8
+      },
+      {
+        "name": "bootstrapBps",
+        "slot": 1,
+        "offset": 24,
+        "type": "uint64",
+        "bytes": 8
+      },
+      {
+        "name": "deltaMax",
+        "slot": 2,
+        "offset": 0,
+        "type": "uint64",
+        "bytes": 8
+      },
+      {
+        "name": "streamCap",
+        "slot": 2,
+        "offset": 8,
+        "type": "uint64",
+        "bytes": 8
+      },
+      {
+        "name": "immunityEpochs",
+        "slot": 2,
+        "offset": 16,
+        "type": "uint64",
+        "bytes": 8
+      },
+      {
+        "name": "rampEpochs",
+        "slot": 2,
+        "offset": 24,
+        "type": "uint64",
+        "bytes": 8
+      },
+      {
+        "name": "periodIssuance",
+        "slot": 3,
+        "offset": 0,
+        "type": "uint256",
+        "bytes": 32
+      },
+      {
+        "name": "minBurn",
+        "slot": 4,
+        "offset": 0,
+        "type": "uint256",
+        "bytes": 32
+      },
+      {
+        "name": "maxBurn",
+        "slot": 5,
+        "offset": 0,
+        "type": "uint256",
+        "bytes": 32
+      },
+      {
+        "name": "bondRequired",
+        "slot": 6,
+        "offset": 0,
+        "type": "uint256",
+        "bytes": 32
+      },
+      {
+        "name": "lastRegBurn",
+        "slot": 7,
+        "offset": 0,
+        "type": "uint256",
+        "bytes": 32
+      },
+      {
+        "name": "lastRegEpoch",
+        "slot": 8,
+        "offset": 0,
+        "type": "uint64",
+        "bytes": 8
+      },
+      {
+        "name": "nextStreamId",
+        "slot": 8,
+        "offset": 8,
+        "type": "uint64",
+        "bytes": 8
+      },
+      {
+        "name": "activeAutoIds",
+        "slot": 9,
+        "offset": 0,
+        "type": "uint64[]",
+        "bytes": 32,
+        "base": {
+          "type": "uint64",
+          "bytes": 8
+        }
+      },
+      {
+        "name": "autoStreams",
+        "slot": 10,
+        "offset": 0,
+        "type": "mapping(uint64 => struct WeirSWA.AutoStream)",
+        "bytes": 32,
+        "value": {
+          "type": "struct WeirSWA.AutoStream",
+          "bytes": 384,
+          "members": [
+            {
+              "name": "active",
+              "slot": 0,
+              "offset": 0,
+              "type": "bool",
+              "bytes": 1
+            },
+            {
+              "name": "id",
+              "slot": 0,
+              "offset": 1,
+              "type": "uint64",
+              "bytes": 8
+            },
+            {
+              "name": "creator",
+              "slot": 0,
+              "offset": 9,
+              "type": "address",
+              "bytes": 20
+            },
+            {
+              "name": "vault",
+              "slot": 1,
+              "offset": 0,
+              "type": "address",
+              "bytes": 20
+            },
+            {
+              "name": "openedEpoch",
+              "slot": 1,
+              "offset": 20,
+              "type": "uint64",
+              "bytes": 8
+            },
+            {
+              "name": "activationEpoch",
+              "slot": 2,
+              "offset": 0,
+              "type": "uint64",
+              "bytes": 8
+            },
+            {
+              "name": "initBurn",
+              "slot": 3,
+              "offset": 0,
+              "type": "uint256",
+              "bytes": 32
+            },
+            {
+              "name": "bond",
+              "slot": 4,
+              "offset": 0,
+              "type": "uint256",
+              "bytes": 32
+            },
+            {
+              "name": "eligibleLocked",
+              "slot": 5,
+              "offset": 0,
+              "type": "uint256",
+              "bytes": 32
+            },
+            {
+              "name": "periodNetFlow",
+              "slot": 6,
+              "offset": 0,
+              "type": "int256",
+              "bytes": 32
+            },
+            {
+              "name": "flooredFlowEma",
+              "slot": 7,
+              "offset": 0,
+              "type": "uint256",
+              "bytes": 32
+            },
+            {
+              "name": "periodFeeBurn",
+              "slot": 8,
+              "offset": 0,
+              "type": "uint256",
+              "bytes": 32
+            },
+            {
+              "name": "burnEma",
+              "slot": 9,
+              "offset": 0,
+              "type": "uint256",
+              "bytes": 32
+            },
+            {
+              "name": "bootstrapUsed",
+              "slot": 10,
+              "offset": 0,
+              "type": "uint256",
+              "bytes": 32
+            },
+            {
+              "name": "agePeriods",
+              "slot": 11,
+              "offset": 0,
+              "type": "uint64",
+              "bytes": 8
+            }
+          ]
+        }
+      },
+      {
+        "name": "locks",
+        "slot": 11,
+        "offset": 0,
+        "type": "struct WeirSWA.LockPosition[]",
+        "bytes": 32,
+        "base": {
+          "type": "struct WeirSWA.LockPosition",
+          "bytes": 160,
+          "members": [
+            {
+              "name": "locker",
+              "slot": 0,
+              "offset": 0,
+              "type": "address",
+              "bytes": 20
+            },
+            {
+              "name": "streamId",
+              "slot": 0,
+              "offset": 20,
+              "type": "uint64",
+              "bytes": 8
+            },
+            {
+              "name": "amount",
+              "slot": 1,
+              "offset": 0,
+              "type": "uint256",
+              "bytes": 32
+            },
+            {
+              "name": "unlockEpoch",
+              "slot": 2,
+              "offset": 0,
+              "type": "uint64",
+              "bytes": 8
+            },
+            {
+              "name": "weightedAmount",
+              "slot": 3,
+              "offset": 0,
+              "type": "uint256",
+              "bytes": 32
+            },
+            {
+              "name": "withdrawn",
+              "slot": 4,
+              "offset": 0,
+              "type": "bool",
+              "bytes": 1
+            }
+          ]
+        }
+      }
+    ],
+    "namespace": "filecoin.solstice.weir.storage"
+  }
+]

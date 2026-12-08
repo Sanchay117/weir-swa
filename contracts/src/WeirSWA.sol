@@ -17,10 +17,10 @@ import {PendingOp, Share, WeightRecord, WeightRecordUpdate, WeirConstants} from 
 ///         with monotonic StreamId >= 100, eliminating 64-recipient tombstone-locking DoS.
 ///      4. Mandatory lock duration >= 2 * HOLD blocks flash-locking; burn-anchor k = 85% blocks wash & cartel capture.
 contract WeirSWA {
-    // ERC-7201 storage namespace avoiding any collision with StreamWeightActor / UnanimousProxied slots
+    // Exact ERC-7201 storage slot pinned in test/StorageSlots.t.sol:
     // keccak256(abi.encode(uint256(keccak256("filecoin.solstice.weir.storage")) - 1)) & ~bytes32(uint256(0xff))
-    bytes32 private constant WEIR_STORAGE_SLOT =
-        0x72a5f6c38d1e4c9f8b2a5d1c0e3f7a9b4c8d1e2f5a6b7c8d9e0f1a2b3c4d5e00;
+    bytes32 public constant WEIR_STORAGE_SLOT =
+        0x9cc1e72981c5ae6b7a7682d9b18f0667305814dc68223dfdbe6144d8b111c600;
 
     address payable public constant BURN_SINK = payable(address(0x000000000000000000000000000000000000dEaD));
 
@@ -51,6 +51,7 @@ contract WeirSWA {
         bool withdrawn;
     }
 
+    /// @custom:storage-location erc7201:filecoin.solstice.weir.storage
     struct WeirStorage {
         // Gate state mirroring filecoin-project/solstice GateParams
         uint64 gateSteps;
@@ -150,25 +151,107 @@ contract WeirSWA {
         }
     }
 
+    // --- Pure Mathematical Primitives (Single Source of Truth for Halmos Symbolic Proofs) ---
+
+    function computeSafeAutoBudget(uint64 w1, uint64 w2, uint64 steps, uint64 carveout, uint64 rhoBps)
+        public
+        pure
+        returns (uint64 budget, uint64 w2Reserved)
+    {
+        uint64 w2Cap = carveout >= WeirConstants.W2_CAP ? 0 : WeirConstants.W2_CAP - carveout;
+        w2Reserved = w2;
+        if (steps < WeirConstants.GATE_STEPS && w2 < w2Cap) {
+            uint64 baseOrCurr = w2 > WeirConstants.W2_BASE ? w2 : WeirConstants.W2_BASE;
+            w2Reserved = baseOrCurr + WeirConstants.W2_STEP;
+            if (w2Reserved > w2Cap) w2Reserved = w2Cap;
+        }
+        if (uint256(w1) + uint256(w2Reserved) >= WeirConstants.DENOM) {
+            return (0, w2Reserved);
+        }
+        uint64 headroom = WeirConstants.DENOM - w1 - w2Reserved;
+        budget = uint64((uint256(headroom) * rhoBps) / 10_000);
+        if (carveout > 0 && budget < carveout) {
+            budget = headroom < carveout ? headroom : carveout;
+        }
+    }
+
+    function scaleFourWeightsToBudget(uint64 w0, uint64 w1, uint64 w2, uint64 w3, uint64 budget)
+        public
+        pure
+        returns (uint64 s0, uint64 s1, uint64 s2, uint64 s3)
+    {
+        uint256 sumW = uint256(w0) + uint256(w1) + uint256(w2) + uint256(w3);
+        if (sumW <= budget || sumW == 0) {
+            return (w0, w1, w2, w3);
+        }
+        s0 = uint64((uint256(w0) * budget) / sumW);
+        s1 = uint64((uint256(w1) * budget) / sumW);
+        s2 = uint64((uint256(w2) * budget) / sumW);
+        s3 = uint64((uint256(w3) * budget) / sumW);
+    }
+
+    function buildClampedRampRecord(uint64 curr, uint64 tgt, uint64 eff, uint64 rampLen)
+        public
+        pure
+        returns (WeightRecord memory)
+    {
+        if (tgt == curr || rampLen == 0) {
+            return WeightRecord({vStart: tgt, slope: 0, tStart: int64(eff), floor: tgt, cap: tgt});
+        }
+        int256 diff = int256(uint256(tgt)) - int256(uint256(curr));
+        int64 slope = int64(diff / int256(uint256(rampLen)));
+        if (slope == 0) slope = diff > 0 ? int64(1) : int64(-1);
+        return WeightRecord({
+            vStart: curr,
+            slope: slope,
+            tStart: int64(eff),
+            floor: curr < tgt ? curr : tgt,
+            cap: curr > tgt ? curr : tgt
+        });
+    }
+
+    function isGateBlackoutAt(
+        uint64 nowEp,
+        uint64 actEp,
+        uint64 qEpochs,
+        uint64 hold,
+        uint64 lastCheckedQ,
+        uint64 steps
+    ) public pure returns (bool) {
+        if (steps >= WeirConstants.GATE_STEPS) return false;
+        uint64 q = nowEp < actEp ? 1 : ((nowEp - actEp) / qEpochs) + 1;
+        if (q - 1 > lastCheckedQ) return true;
+        uint64 nextQStart = actEp + q * qEpochs;
+        return nowEp >= nextQStart - hold;
+    }
+
+    function computeDecayedBurn(uint256 lastBurn, uint256 elapsed, uint256 halflife, uint256 minB, uint256 maxB)
+        public
+        pure
+        returns (uint256)
+    {
+        if (elapsed == 0 || halflife == 0) {
+            if (lastBurn < minB) return minB;
+            if (lastBurn > maxB) return maxB;
+            return lastBurn;
+        }
+        uint256 halvings = elapsed / halflife;
+        if (halvings >= 20) return minB;
+        uint256 decayed = lastBurn >> halvings;
+        uint256 rem = elapsed % halflife;
+        decayed = decayed - ((decayed / 2) * rem) / halflife;
+        if (decayed < minB) return minB;
+        if (decayed > maxB) return maxB;
+        return decayed;
+    }
+
     // --- Dynamic Registration Burn ---
 
     function currentRegistrationBurn() public view returns (uint256) {
         WeirStorage storage ws = _getStorage();
         uint64 nowEp = uint64(block.number);
-        if (ws.lastRegEpoch == 0 || nowEp <= ws.lastRegEpoch) {
-            return ws.lastRegBurn < ws.minBurn ? ws.minBurn : ws.lastRegBurn;
-        }
-        uint256 elapsed = nowEp - ws.lastRegEpoch;
-        uint256 halflife = 2 * holdEpochs; // 14 days
-        uint256 halvings = elapsed / halflife;
-        if (halvings >= 20) return ws.minBurn;
-        uint256 decayed = ws.lastRegBurn >> halvings;
-        // Linear interpolation within the current half-life interval
-        uint256 rem = elapsed % halflife;
-        decayed = decayed - ((decayed / 2) * rem) / halflife;
-        if (decayed < ws.minBurn) return ws.minBurn;
-        if (decayed > ws.maxBurn) return ws.maxBurn;
-        return decayed;
+        uint256 elapsed = (ws.lastRegEpoch == 0 || nowEp <= ws.lastRegEpoch) ? 0 : nowEp - ws.lastRegEpoch;
+        return computeDecayedBurn(ws.lastRegBurn, elapsed, 2 * holdEpochs, ws.minBurn, ws.maxBurn);
     }
 
     // --- Gate & Blackout Helpers ---
@@ -181,11 +264,9 @@ contract WeirSWA {
 
     function inGateBlackout() public view returns (bool) {
         WeirStorage storage ws = _getStorage();
-        if (ws.gateSteps >= WeirConstants.GATE_STEPS) return false;
-        uint64 q = currentQuarter();
-        if (q - 1 > ws.lastCheckedQuarter) return true;
-        uint64 nextQStart = activationEpoch + q * epochsPerQuarter;
-        return uint64(block.number) >= nextQStart - holdEpochs;
+        return isGateBlackoutAt(
+            uint64(block.number), activationEpoch, epochsPerQuarter, holdEpochs, ws.lastCheckedQuarter, ws.gateSteps
+        );
     }
 
     function availableAutoBudget() public view returns (uint64) {
@@ -193,20 +274,7 @@ contract WeirSWA {
         int64 ep = int64(uint64(block.number));
         uint64 w1 = f02.getStreamWeightAt(WeirConstants.CONSENSUS_ID, ep);
         uint64 w2 = f02.getStreamWeightAt(WeirConstants.SERVICE_ID, ep);
-
-        uint64 w2Cap = WeirConstants.W2_CAP - ws.carveoutWeight;
-        uint64 w2Reserved = w2;
-        if (ws.gateSteps < WeirConstants.GATE_STEPS && w2 < w2Cap) {
-            uint64 baseOrCurr = w2 > WeirConstants.W2_BASE ? w2 : WeirConstants.W2_BASE;
-            w2Reserved = baseOrCurr + WeirConstants.W2_STEP;
-            if (w2Reserved > w2Cap) w2Reserved = w2Cap;
-        }
-        if (uint256(w1) + uint256(w2Reserved) >= WeirConstants.DENOM) return 0;
-        uint64 headroom = WeirConstants.DENOM - w1 - w2Reserved;
-        uint64 budget = uint64((uint256(headroom) * ws.rhoBps) / 10_000);
-        if (ws.carveoutWeight > 0 && budget < ws.carveoutWeight) {
-            budget = headroom < ws.carveoutWeight ? headroom : ws.carveoutWeight;
-        }
+        (uint64 budget,) = computeSafeAutoBudget(w1, w2, ws.gateSteps, ws.carveoutWeight, ws.rhoBps);
         return budget;
     }
 
@@ -475,21 +543,7 @@ contract WeirSWA {
             st.periodNetFlow = 0;
             st.periodFeeBurn = 0;
 
-            WeightRecord memory rec;
-            if (tgt == curr || ws.rampEpochs == 0) {
-                rec = WeightRecord({vStart: tgt, slope: 0, tStart: int64(eff), floor: tgt, cap: tgt});
-            } else {
-                int256 diff = int256(uint256(tgt)) - int256(uint256(curr));
-                int64 slope = int64(diff / int256(uint256(ws.rampEpochs)));
-                if (slope == 0) slope = diff > 0 ? int64(1) : int64(-1);
-                rec = WeightRecord({
-                    vStart: curr,
-                    slope: slope,
-                    tStart: int64(eff),
-                    floor: curr < tgt ? curr : tgt,
-                    cap: curr > tgt ? curr : tgt
-                });
-            }
+            WeightRecord memory rec = buildClampedRampRecord(curr, tgt, eff, ws.rampEpochs);
             updates[i] = WeightRecordUpdate({id: ids[i], record: rec});
         }
 
