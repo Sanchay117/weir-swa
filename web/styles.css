@@ -174,11 +174,11 @@ button, select, input { font: inherit; }
 /* Floating obsidian pill navbar (inspired by UI-elements/ideas/HYTnQCrbUAA2v99.jpeg) */
 .nav-wrap {
   position: sticky;
-  top: 16px;
+  top: 14px;
   z-index: 50;
   display: flex;
   justify-content: center;
-  padding: 0 16px;
+  padding: 16px 16px 10px;
   pointer-events: none;
 }
 

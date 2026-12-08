@@ -11,28 +11,29 @@ export function mountGlassLightToggle(canvas, { initialLight = true, onThemeChan
   const PAD = 13;
   const KNOB_HALF = (TRACK.h - PAD * 2) / 2; // 99
   const KNOB_R = 58;
-  const GRID = 17, C0 = 8, PITCH = 5.7, PSIZE = 4.6;
+  // Crisp 11x11 matrix tuned for compact navbar scale (eliminates sub-pixel Moire striping)
+  const GRID = 11, C0 = 5, PITCH = 9.4, PSIZE = 7.0;
 
   let dpr = 1, vw = 0, vh = 0, cx = 0, cy = 0, leftX = 0, rightX = 0, S = 1;
-  const box = { x: 0, y: 0, w: TRACK.w + 120, h: TRACK.h + 120 };
+  const box = { x: 0, y: 0, w: TRACK.w + 140, h: TRACK.h + 140 };
 
   function buildMoon() {
     const out = [];
     for (let y = 0; y < GRID; y++) {
       for (let x = 0; x < GRID; x++) {
         const dx = x - C0, dy = y - C0;
-        const inMain = dx * dx + dy * dy <= 6.6 * 6.6;
-        const sx = x - 11.3, sy = y - 5.6;
-        const inShadow = sx * sx + sy * sy <= 5.4 * 5.4;
+        const inMain = dx * dx + dy * dy <= 4.25 * 4.25;
+        const sx = x - 7.1, sy = y - 3.4;
+        const inShadow = sx * sx + sy * sy <= 3.45 * 3.45;
         if (inMain && !inShadow) out.push({ x, y, b: 1, kind: "lit" });
-        else if (inMain && inShadow && (x + y) % 2 === 0) out.push({ x, y, b: 0.2, kind: "earth" });
+        else if (inMain && inShadow && (x + y) % 2 === 0) out.push({ x, y, b: 0.24, kind: "earth" });
       }
     }
     for (const c of out) {
-      if ((c.x === 3 && c.y === 9) || (c.x === 6 && c.y === 12) || (c.x === 4 && c.y === 12)) c.b = 0.5;
+      if ((c.x === 2 && c.y === 6) || (c.x === 4 && c.y === 8)) c.b = 0.55;
     }
     const stars = [
-      [15, 1, 1], [14, 1, 0.45], [16, 1, 0.45], [15, 0, 0.45], [15, 2, 0.45], [11, 0, 0.75], [16, 5, 0.6],
+      [9, 1, 1], [8, 1, 0.45], [10, 1, 0.45], [9, 0, 0.45], [9, 2, 0.45], [7, 0, 0.72], [10, 4, 0.58],
     ];
     for (const [x, y, b] of stars) out.push({ x, y, b, kind: "star" });
     return out;
@@ -47,12 +48,12 @@ export function mountGlassLightToggle(canvas, { initialLight = true, onThemeChan
     for (let y = 0; y < GRID; y++) {
       for (let x = 0; x < GRID; x++) {
         const dx = x - C0, dy = y - C0;
-        if (dx * dx + dy * dy <= 3.7 * 3.7) add(x, y, 1, "core");
+        if (dx * dx + dy * dy <= 2.35 * 2.35) add(x, y, 1, "core");
       }
     }
     for (let a = 0; a < 8; a++) {
       const ang = (a * Math.PI) / 4;
-      const rs = a % 2 ? [5.9, 7.2] : [5.6, 6.6, 7.6];
+      const rs = a % 2 ? [3.75, 4.7] : [3.65, 4.75];
       for (const r of rs) add(Math.round(C0 + Math.cos(ang) * r), Math.round(C0 + Math.sin(ang) * r), 1, "ray", ang);
     }
     return [...m.values()];
@@ -151,24 +152,26 @@ export function mountGlassLightToggle(canvas, { initialLight = true, onThemeChan
   const easeIO = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
   function resize() {
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    // 4x supersampled backing buffer for ultra-crisp edges and refracted pixel icons
+    dpr = Math.min(Math.max(window.devicePixelRatio || 1, 2) * 2, 4);
     const rect = canvas.getBoundingClientRect();
-    vw = Math.max(60, rect.width || 88);
-    vh = Math.max(32, rect.height || 46);
+    vw = Math.max(72, rect.width || 96);
+    vh = Math.max(36, rect.height || 48);
     canvas.width = Math.round(vw * dpr);
     canvas.height = Math.round(vh * dpr);
     cx = vw / 2;
     cy = vh / 2;
-    S = Math.min((vw - 16) / TRACK.w, (vh - 12) / TRACK.h);
+    S = Math.min((vw - 18) / TRACK.w, (vh - 14) / TRACK.h);
     const inner = TRACK.w / 2 - PAD - KNOB_HALF;
     leftX = cx - inner;
     rightX = cx + inner;
     box.x = cx - box.w / 2;
     box.y = cy - box.h / 2;
-    pcan.width = Math.round(box.w * dpr);
-    pcan.height = Math.round(box.h * dpr);
-    gcan.width = Math.round((box.w * dpr) / 2);
-    gcan.height = Math.round((box.h * dpr) / 2);
+    const pScale = 2;
+    pcan.width = Math.round(box.w * pScale);
+    pcan.height = Math.round(box.h * pScale);
+    gcan.width = Math.round(box.w);
+    gcan.height = Math.round(box.h);
     gl.viewport(0, 0, canvas.width, canvas.height);
   }
 
@@ -251,29 +254,31 @@ void main(){
   float st = sdRB(p - uC, uTH, uTR);
   float sk = sdRB(p - uK, uKH, uKR);
   float lsd = ledSd(p);
+  // Screen-space calibrated AA width (1.35 backing pixels in design units)
+  float aa = 1.35 / max(uScale * uDpr, 0.05);
 
-  // Transparent halo outside the track: only LED spill and subtle drop shadow render
+  // Transparent halo outside the track: only LED spill renders
   float ls = max(lsd, 0.);
   float spill = (exp(-ls / 16.) * 0.62 + exp(-ls / 58.) * 0.28) * uLed;
   vec3 col = uLight * 1.12;
   float alpha = clamp(spill * 0.45, 0.0, 0.78);
 
   // Track body
-  if (st < 2.2) {
+  if (st < aa * 2.5) {
     vec3 tc = floorScene(p, 0., vec2(0.));
     float sk0 = sdRB(p - uK - vec2(0., 7. + uLift * 5.), uKH, uKR);
     float ksh = 1. - smoothstep(-8., 20. + uLift * 8., sk0);
     tc *= 1. - ksh * mix(0.6, 0.2, th);
-    float rim = 1. - smoothstep(0., 1.8, abs(st + 1.0));
+    float rim = 1. - smoothstep(0., aa * 1.8, abs(st + aa * 0.8));
     float bottom = smoothstep(-uTH.y * 0.6, uTH.y, p.y - uC.y);
     tc += rim * mix(mix(0.05, 0.14, bottom), mix(-0.06, 0.12, bottom), th);
-    float trackCov = 1. - smoothstep(-1.0, 1.0, st);
+    float trackCov = 1. - smoothstep(-aa, aa, st);
     col = mix(col, tc, trackCov);
     alpha = max(alpha, trackCov);
   }
 
   // Refracting glass knob
-  if (sk < 2.2) {
+  if (sk < aa * 2.5) {
     vec2 e = vec2(0.5, 0.);
     vec2 n = vec2(sdRB(p + e.xy - uK, uKH, uKR) - sdRB(p - e.xy - uK, uKH, uKR),
                   sdRB(p + e.yx - uK, uKH, uKR) - sdRB(p - e.yx - uK, uKH, uKR));
@@ -284,7 +289,7 @@ void main(){
 
     vec2 off = -n * slope * uRefract - (p - uK) * 0.055;
     float frost = 0.06 + uFrost * slope;
-    vec3 g = floorScene(p + off, frost, n * slope * 3.2 + (p - uK) * 0.006);
+    vec3 g = floorScene(p + off, frost, n * slope * 2.4 + (p - uK) * 0.004);
 
     float vy = clamp((p.y - (uK.y - uKH.y)) / (2. * uKH.y), 0., 1.);
     vec3 dGlass = g * 0.84 + vec3(0.145) * (1. - vy * 0.55);
@@ -294,24 +299,24 @@ void main(){
     float lq = max(lsd, 0.);
     float sc = (exp(-lq / 24.) * 0.8 + exp(-lq / 64.) * 0.2) * uLed;
     kc = glow(kc, sc * 0.8);
-    float rg = exp(-d / 2.2) * exp(-lq / 40.) * uLed;
+    float rg = exp(-d / 2.6) * exp(-lq / 40.) * uLed;
     kc = glow(kc, rg * 1.3);
 
     vec2 Ld = normalize(vec2(-0.35, -1.0));
     float ndl = dot(n, Ld);
-    kc += pow(max(ndl, 0.), 2.) * exp(-d / 1.25) * mix(0.45, 0.72, th);
+    kc += pow(max(ndl, 0.), 2.) * exp(-d / 1.8) * mix(0.45, 0.72, th);
     kc += max(ndl, 0.) * slope * mix(0.08, 0.16, th);
     kc *= 1. - max(-ndl, 0.) * slope * mix(0.28, 0.07, th);
-    kc += exp(-d / 0.7) * mix(0.08, 0.14, th);
+    kc += exp(-d / 1.1) * mix(0.08, 0.14, th);
 
-    float knobCov = 1. - smoothstep(-1.0, 1.0, sk);
+    float knobCov = 1. - smoothstep(-aa, aa, sk);
     col = mix(col, kc, knobCov);
     alpha = max(alpha, knobCov);
   }
 
   // Edge-lit LED source
-  float lm = 1. - smoothstep(-1.0, 1.0, lsd);
-  vec3 lc = mix(uLight * 1.08, mix(uLight, vec3(1.0), 0.65), smoothstep(-0.2, -1.4, lsd));
+  float lm = 1. - smoothstep(-aa, aa, lsd);
+  vec3 lc = mix(uLight * 1.08, mix(uLight, vec3(1.0), 0.65), smoothstep(-0.2, -1.6, lsd));
   col = mix(col, lc * (0.85 + 0.35 * uLed), lm);
   float edgeGlow = exp(-max(lsd, 0.) / 5.0) * 0.58 * uLed * (1. - lm);
   col = glow(col, edgeGlow);
@@ -454,9 +459,10 @@ void main(){
       px.size = tg.size;
     }
 
+    const pScale = 2;
     pctx.setTransform(1, 0, 0, 1, 0, 0);
     pctx.clearRect(0, 0, pcan.width, pcan.height);
-    pctx.setTransform(dpr, 0, 0, dpr, -box.x * dpr, -box.y * dpr);
+    pctx.setTransform(pScale, 0, 0, pScale, -box.x * pScale, -box.y * pScale);
     pctx.fillStyle = "#fff";
     for (const px of PIX) {
       if (px.bright <= 0.002) continue;
@@ -469,7 +475,7 @@ void main(){
     gctx.setTransform(1, 0, 0, 1, 0, 0);
     gctx.clearRect(0, 0, gcan.width, gcan.height);
     if (HAS_FILTER) {
-      gctx.filter = `blur(${(4 * dpr) / 2}px)`;
+      gctx.filter = "blur(3.5px)";
       gctx.drawImage(pcan, 0, 0, gcan.width, gcan.height);
       gctx.filter = "none";
     } else {
