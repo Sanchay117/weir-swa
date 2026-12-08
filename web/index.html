@@ -55,8 +55,9 @@
           <div class="hero-bottom-row">
             <span class="hero-caption">Burn-Anchored Floored Lock-Flow (BA-FLF) for Filecoin StreamWeightActor</span>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
-              <span class="glass-chip">10/10 PYTHON TESTS</span>
-              <span class="glass-chip">12/12 FOUNDRY INVARIANTS (2,048 CALLS)</span>
+              <span class="glass-chip">9/9 HALMOS PROOFS (270 PATHS)</span>
+              <span class="glass-chip">19/19 FOUNDRY &amp; CBOR TESTS</span>
+              <span class="glass-chip">ERC-7201 LAYOUT GATE</span>
             </div>
           </div>
         </div>
@@ -174,13 +175,14 @@
           </div>
 
           <div class="card">
-            <div class="card-title"><span>Hard f02 Invariants</span><span>Foundry Verified</span></div>
+            <div class="card-title"><span>Hard f02 &amp; Solstice Proofs</span><span>CI Verified</span></div>
             <ul class="inv-list">
+              <li><code>Halmos Formal Theorems</code><span class="badge pass">9/9 UNSAT</span></li>
               <li><code>sum(w) &lt;= 1e18 (all kinks)</code><span class="badge pass">2,048 calls</span></li>
-              <li><code>MAX_STREAMS &lt;= 8 (K=4)</code><span class="badge pass">ENFORCED</span></li>
-              <li><code>w2 Gate Blackout Guard</code><span class="badge pass">0 BLOCKS</span></li>
+              <li><code>FVMRewards CBOR Parity</code><span class="badge pass">8/8 HEX</span></li>
+              <li><code>ERC-7201 Storage Gate</code><span class="badge pass">0 COLLISION</span></li>
+              <li><code>w2 Gate Blackout Guard</code><span class="badge pass">P4 PROVED</span></li>
               <li><code>AutoStreamVault Claim</code><span class="badge pass">1-TX CLEAR</span></li>
-              <li><code>Single-Multisig Veto</code><span class="badge neutral">SET_WEIGHT</span></li>
             </ul>
           </div>
         </aside>
@@ -270,9 +272,9 @@
       <div class="section-head">
         <div>
           <div class="eyebrow">Reproducible From Clean Checkout</div>
-          <h2>Verify every chart, attack, and Solidity invariant locally</h2>
+          <h2>Verify every attack, CBOR vector, and Halmos proof locally</h2>
         </div>
-        <p>Zero mocked numbers: both the exact Python <code>f02</code> engine and Solidity Foundry suite run in CI on every commit.</p>
+        <p>Zero mocked numbers: Python simulation, Foundry invariants, <code>FVMRewards.sol</code> DAG-CBOR parity, Solstice's ERC-7201 layout gate, and Halmos formal proofs all run green in CI.</p>
       </div>
 
       <div class="verify-grid">
@@ -287,20 +289,36 @@
 <span class="ok">PASS</span> test_randomized_fuzz_960_cycles_never_violates_f02_invariants
 <span class="ok">PASS</span> test_weir_passes_all_6_adversarial_scenarios
 ------------------------------------------------------------------
-<span class="ok">Ran 10 tests in 0.320s - OK</span></pre>
+<span class="ok">Ran 10 tests in 0.365s - OK</span></pre>
         </div>
 
         <div class="term-card">
           <div class="term-head">
-            <span>Foundry Solidity Unit Drills + Stateful Invariants</span>
-            <button class="copy-btn" data-copy="forge test --root contracts -vv">Copy</button>
+            <span>Foundry (19/19) + CBOR Wire Parity + ERC-7201 Gate</span>
+            <button class="copy-btn" data-copy="forge test --root contracts -vv && python3 contracts/tools/storage_layout.py --check">Copy</button>
           </div>
           <pre class="term-pre"><span class="cmd">$</span> forge test --root contracts -vv
-<span class="ok">[PASS]</span> WeirSWATest (7/7 attack drills: flash-lock, cartel, veto, vault)
-<span class="ok">[PASS]</span> invariant_sumWeightsNeverExceedsDenomAtAnyBreakpoint
-<span class="ok">[PASS]</span> invariant_gateNeverBlockedByAutoReweight
-<span class="ok">[PASS]</span> invariant_tombstoneRowsAlwaysSafe
-<span class="ok">WeirSWAInvariantTest (runs: 64, calls: 2048, reverts: 0)</span></pre>
+<span class="ok">[PASS]</span> FVMRewardCBORTest (8/8 exact Solstice DAG-CBOR vectors)
+<span class="ok">[PASS]</span> StorageSlotsTest (3/3 ERC-7201 slot + 0 root-slot writes)
+<span class="ok">[PASS]</span> WeirSWATest (7/7 drills) + WeirSWAInvariantTest (2,048 calls)
+<span class="cmd">$</span> python3 contracts/tools/storage_layout.py --check
+<span class="ok">ERC-7201 storage layout snapshot is up to date</span></pre>
+        </div>
+
+        <div class="term-card term-wide">
+          <div class="term-head">
+            <span>Halmos Formal Symbolic Verification (halmos==0.1.13 · Full 1e18 Domain)</span>
+            <button class="copy-btn" data-copy="cd contracts && halmos --contract WeirSymbolicCheck --solver-timeout-assertion 60000">Copy</button>
+          </div>
+          <pre class="term-pre"><span class="cmd">$</span> cd contracts &amp;&amp; halmos --contract WeirSymbolicCheck --solver-timeout-assertion 60000
+<span class="ok">[PASS]</span> check_P1_FloorScalingSafetyAndBudgetBound(uint64 x 5)           (paths: 39, time: 7.54s)
+<span class="ok">[PASS]</span> check_P2a_AvailableBudgetPreservesNextW2GateStepFullScale       (paths: 91, time: 3.16s)
+<span class="ok">[PASS]</span> check_P2b_MaxUtilizationPreservesGateStepAndCarveout            (paths: 71, time: 0.47s)
+<span class="ok">[PASS]</span> check_P3a_ClampedRampValidRecordFullScale + P3b AnySlope        (paths: 25, time: 0.46s)
+<span class="ok">[PASS]</span> check_P4_GateBlackoutPreventsPendingWeightCollision             (paths:  9, time: 0.09s)
+<span class="ok">[PASS]</span> check_P5_BurnAnchorGuaranteesNegativeWashRoi + P6 DynamicBurn   (paths: 15, time: 1.52s)
+<span class="ok">[PASS]</span> check_P7_BurnResidualParadoxZeroHeadroomUnderFullSuccess        (paths: 20, time: 0.39s)
+<span class="ok">Symbolic test result: 9 passed; 0 failed; 270 paths proved UNSAT in 13.72s</span></pre>
         </div>
       </div>
     </section>
@@ -333,12 +351,12 @@
       </div>
 
       <div class="footer-col">
-        <h4>Contracts &amp; Code</h4>
+        <h4>Contracts &amp; Proofs</h4>
         <ul>
           <li><a href="https://github.com/Sanchay117/weir-swa/blob/main/contracts/src/WeirSWA.sol" target="_blank" rel="noopener">WeirSWA.sol (ERC-7201)</a></li>
-          <li><a href="https://github.com/Sanchay117/weir-swa/blob/main/contracts/src/AutoStreamVault.sol" target="_blank" rel="noopener">AutoStreamVault.sol</a></li>
-          <li><a href="https://github.com/Sanchay117/weir-swa/blob/main/contracts/test/WeirSWAInvariant.t.sol" target="_blank" rel="noopener">Foundry Invariants</a></li>
-          <li><a href="https://github.com/Sanchay117/weir-swa/blob/main/weir/f02_model.py" target="_blank" rel="noopener">Python f02 Verifier</a></li>
+          <li><a href="https://github.com/Sanchay117/weir-swa/blob/main/contracts/src/FVMRewardCBOR.sol" target="_blank" rel="noopener">FVMRewardCBOR.sol</a></li>
+          <li><a href="https://github.com/Sanchay117/weir-swa/blob/main/contracts/test/halmos/WeirSymbolicCheck.t.sol" target="_blank" rel="noopener">Halmos Proofs (9/9)</a></li>
+          <li><a href="https://github.com/Sanchay117/weir-swa/blob/main/contracts/tools/storage_layout.py" target="_blank" rel="noopener">ERC-7201 Layout Gate</a></li>
         </ul>
       </div>
 

@@ -1,8 +1,10 @@
 # Weir: Automatic New Streams in the Filecoin StreamWeightActor (SWA)
 
+[![Weir CI](https://github.com/Sanchay117/weir-swa/actions/workflows/ci.yml/badge.svg)](https://github.com/Sanchay117/weir-swa/actions/workflows/ci.yml)
+
 **Live Interactive Attack Lab:** [weir-swa.vercel.app](https://weir-swa.vercel.app/) | **Target RFP:** [FilPGF R&D RFP 5](https://www.filpgf.io/rnd/#rfp-5)
 
-**A Burn-Anchored Floored Lock-Flow (BA-FLF) protocol, exact `f02` schedule verifier, 6-attack multi-agent simulator, and Foundry-tested Solidity `WeirSWA` reference implementation.**
+**A Burn-Anchored Floored Lock-Flow (BA-FLF) protocol, exact `f02` schedule verifier, 6-attack multi-agent simulator, Shanghai-EVM `WeirSWA` reference contract with `FVMRewards.sol` DAG-CBOR wire parity, Solstice ERC-7201 layout gate, and 9/9 Halmos formal symbolic proofs.**
 
 > **Zero `f02` network upgrade required.** Core Weir ships purely as an ERC-7201 namespaced upgrade alongside Solstice's existing `StreamWeightActor` volume gate, strictly enforcing every `f02` reward-actor invariant (`sum(w) <= 1e18` at every breakpoint, `MAX_STREAMS = 8`, `MAX_TOMBSTONE_ROWS = 256`, 7-day `HOLD` timelock, unilateral single-multisig veto, and `w2` volume-gate non-interference).
 
@@ -43,17 +45,28 @@ python3 -m unittest discover -s tests -v
 ```
 Expected: `10/10` Python tests pass (including `960` randomized multi-quarter fuzz cycles + tombstone-DoS reproduction + all 6 adversarial regressions) and regenerate `results/*.csv` and `results/*.svg`.
 
-### 2. Run Solidity Foundry Unit & Stateful Invariant Suite
+### 2. Run Solidity Foundry Tests, CBOR Wire Parity & ERC-7201 Storage Gate
 ```bash
 cd contracts
 forge test -vv
+python3 tools/storage_layout.py --check
 ```
 Expected:
+- `FVMRewardCBORTest`: **8/8** byte-for-byte DAG-CBOR wire parity tests matching `filecoin-project/solstice/src/lib/FVMRewards.sol` across all 9 FRC-0042 methods, protocol-0 LEB128 (`f099`), and `f410` EVM addresses.
+- `StorageSlotsTest`: **3/3** ERC-7201 slot derivation, Solstice/OZ namespace non-collision, and zero root-slot pollution checks (`vm.load`).
 - `WeirSWATest`: **7/7** unit & attack-drill tests pass (`dynamicBurn`, `flashLockReverts`, `burnAnchorCapsCartel`, `gateBlackout`, `unilateralMultisigVetoAndSlash`, `autoStreamVaultDrainsTombstoneInOneTx`, `hostileRevertingRecipientLocksTombstone`).
 - `WeirSWAInvariantTest`: **5/5** stateful invariants pass across `64` runs / `2,048` randomized calls (`0` reverts): `sumWeightsNeverExceedsDenomAtAnyBreakpoint`, `activeStreamsNeverExceedsEight`, `autoStreamsNeverExceedsFour`, `gateNeverBlockedByAutoReweight`, `tombstoneRowsAlwaysSafe`.
+- `tools/storage_layout.py --check`: confirms `storage-layout/layout.json` matches Solstice's ERC-7201 layout probe cleanly.
 
-### 3. Open the Interactive Simulator Explorer
-Open `web/index.html` in any browser (zero build step, zero external dependencies) to test attack scenarios, adjust `k`, `bootstrap`, `budget_regime`, and inspect live `f02` trajectories.
+### 3. Run Halmos Formal Symbolic Verification (`halmos==0.1.13`)
+```bash
+cd contracts
+halmos --contract WeirSymbolicCheck --solver-timeout-assertion 60000
+```
+Expected: **9/9** universal symbolic theorems proved across `270` symbolic paths on full `1e18` `uint64`/`int64` domains (`0` failures, `0` timeouts), including `P1` 4-stream budget scaling, `P2a`/`P2b` `w2` gate-step & carve-out preservation, `P3a`/`P3b` clamped ramp bounds, `P4` gate blackout non-interference, `P5` negative wash-trading ROI, `P6` dynamic burn bounds, and `P7` formal proof of the FIP-0118 Burn-Residual Paradox.
+
+### 4. Open the Interactive Simulator Explorer
+Open `web/index.html` (or visit [weir-swa.vercel.app](https://weir-swa.vercel.app/)) to test attack scenarios, adjust `k`, `bootstrap`, `minLock`, and `budget_regime`, and inspect live `f02` trajectories.
 
 ---
 
@@ -61,6 +74,7 @@ Open `web/index.html` in any browser (zero build step, zero external dependencie
 
 ```text
 weir/
+├── .github/workflows/ci.yml       # 3 CI jobs: Python tests, Foundry + ERC-7201 gate, Halmos symbolic proofs
 ├── docs/
 │   ├── SPEC.md                    # Full SWA v2 mechanism spec + optional f02 hardening
 │   ├── BITTENSOR_COMPARISON.md    # dTAO -> Nov 2025 Taoflow -> Spec 440 vs Filecoin f02
@@ -76,10 +90,14 @@ weir/
 ├── tests/                         # 10 unit, property-fuzz (960 cycles), and adversarial regression tests
 ├── results/                       # Generated CSVs and SVG charts
 ├── contracts/
-│   ├── src/                       # WeirTypes.sol, AutoStreamVault.sol, MockF02RewardActor.sol, WeirSWA.sol
-│   └── test/                      # WeirSWA.t.sol (7 drills) + WeirSWAInvariant.t.sol (5 invariants)
+│   ├── src/                       # WeirTypes.sol, FVMRewardCBOR.sol, AutoStreamVault.sol, MockF02RewardActor.sol, WeirSWA.sol
+│   ├── test/                      # WeirSWA.t.sol (7), WeirSWAInvariant.t.sol (5), FVMRewardCBOR.t.sol (8), StorageSlots.t.sol (3)
+│   ├── test/halmos/               # WeirSymbolicCheck.t.sol (9 formal symbolic proofs for halmos==0.1.13)
+│   ├── test/layout/               # StorageLayoutProbe.sol (Solstice-identical ERC-7201 layout probe)
+│   ├── tools/storage_layout.py    # ERC-7201 layout snapshot & CI drift check
+│   └── storage-layout/layout.json # Committed ERC-7201 layout snapshot for filecoin.solstice.weir.storage
 └── web/
-    └── index.html                 # Zero-dependency interactive Weir attack & headroom explorer
+    └── index.html                 # Interactive Weir attack lab & headroom explorer (deployed on Vercel)
 ```
 
 ## License
