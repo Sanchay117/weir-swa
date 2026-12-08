@@ -269,7 +269,7 @@ function render() {
 
   const rows = [
     [
-      "1. Wash-Trading / Fee Recycling",
+      "1. Wash-Trading",
       badge(false, "+1666%"),
       badge(false, "+1675%"),
       badge(false, "+1675%"),
@@ -277,7 +277,7 @@ function render() {
       badge(sim.washPass, `${sim.washRoi >= 0 ? "+" : ""}${sim.washRoi.toFixed(0)}%`),
     ],
     [
-      "2. Neg-EMA Spiral (Taoflow Bug)",
+      "2. Neg-EMA Spiral",
       badge(true, "0/7"),
       badge(false, "6/7 dead"),
       badge(true, "0/7"),
@@ -309,7 +309,7 @@ function render() {
       badge(sim.cartelPass, `${sim.cartelRoi >= 0 ? "+" : ""}${sim.cartelRoi.toFixed(0)}%`),
     ],
     [
-      "6. Honest Cold-Start Survival",
+      "6. Cold-Start Survival",
       badge(false, "0-fee farm"),
       badge(false, "0-fee farm"),
       badge(false, "0-fee farm"),

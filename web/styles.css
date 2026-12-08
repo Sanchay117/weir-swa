@@ -157,14 +157,13 @@ button, select, input { font: inherit; }
 
 .hero-frame {
   position: relative;
+  width: 100%;
+  height: clamp(270px, 34vw, 430px);
   border-radius: 22px;
   overflow: hidden;
   border: 1px solid rgba(14, 52, 96, 0.22);
   background: #0d2a4e;
   box-shadow: 0 24px 54px -26px rgba(14, 52, 96, 0.42);
-  aspect-ratio: 21 / 9;
-  min-height: 260px;
-  max-height: 440px;
 }
 
 .hero-frame img {
@@ -429,8 +428,8 @@ button, select, input { font: inherit; }
 /* Main Simulator Workspace Grid */
 .sim-grid {
   display: grid;
-  grid-template-columns: 320px minmax(0, 1fr);
-  gap: 20px;
+  grid-template-columns: 296px minmax(0, 1fr);
+  gap: 18px;
   align-items: start;
 }
 
@@ -593,20 +592,20 @@ select:focus { outline: 2px solid var(--indigo); outline-offset: 1px; }
 table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12.8px;
+  font-size: 12.2px;
 }
 
 th, td {
-  padding: 10px 10px;
+  padding: 9px 7px;
   border-bottom: 1px solid var(--line);
   text-align: left;
   white-space: nowrap;
 }
 
 th {
-  font: 600 11px/1.2 "Mono", monospace;
+  font: 600 10.2px/1.2 "Mono", monospace;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
   color: var(--muted);
   background: var(--surface-soft);
 }
@@ -622,11 +621,13 @@ tbody tr:last-child td { border-bottom: none; }
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 3px 8px;
+  padding: 3px 6.5px;
   border-radius: 6px;
-  font: 650 11px/1.15 "Mono", monospace;
+  font: 650 10.4px/1.15 "Mono", monospace;
   font-variant-numeric: tabular-nums;
   border: 1px solid transparent;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .badge.pass { background: var(--pass-bg); color: var(--pass); border-color: var(--pass-line); }
