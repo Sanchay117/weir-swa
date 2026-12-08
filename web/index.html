@@ -1,416 +1,348 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Weir: Automatic New Streams in the Filecoin SWA (Interactive Attack &amp; Headroom Explorer)</title>
-<style>
-  :root {
-    --bg: #0b0f14;
-    --panel: #121821;
-    --panel2: #18212d;
-    --border: #263242;
-    --text: #e6edf3;
-    --muted: #93a3b8;
-    --accent: #38bdf8;
-    --pass: #22c55e;
-    --pass-bg: rgba(34, 197, 94, 0.14);
-    --fail: #ef4444;
-    --fail-bg: rgba(239, 68, 68, 0.14);
-    --warn: #f59e0b;
-  }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0;
-    font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
-    background: var(--bg);
-    color: var(--text);
-    line-height: 1.5;
-  }
-  .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 20px 60px; }
-  header {
-    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end;
-    gap: 16px; border-bottom: 1px solid var(--border); padding-bottom: 20px; margin-bottom: 24px;
-  }
-  h1 { margin: 0; font-size: 28px; letter-spacing: -0.02em; }
-  .sub { color: var(--muted); margin: 6px 0 0; font-size: 14px; max-width: 720px; }
-  .pill-row { display: flex; flex-wrap: wrap; gap: 8px; }
-  .pill {
-    font-size: 12px; padding: 4px 10px; border-radius: 999px;
-    background: var(--panel2); border: 1px solid var(--border); color: var(--accent);
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  }
-  .grid { display: grid; grid-template-columns: 310px 1fr; gap: 20px; align-items: start; }
-  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
-  .card {
-    background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
-    padding: 18px; margin-bottom: 18px;
-  }
-  .card h2 {
-    margin: 0 0 12px; font-size: 15px; text-transform: uppercase;
-    letter-spacing: 0.05em; color: var(--muted);
-  }
-  .control { margin-bottom: 14px; }
-  .control label {
-    display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 6px;
-  }
-  .control label span.val {
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--accent); font-weight: 600;
-  }
-  input[type=range] { width: 100%; accent-color: var(--accent); }
-  select {
-    width: 100%; padding: 8px 10px; background: var(--panel2); color: var(--text);
-    border: 1px solid var(--border); border-radius: 8px; font-size: 13px;
-  }
-  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 18px; }
-  @media (max-width: 720px) { .kpis { grid-template-columns: repeat(2, 1fr); } }
-  .kpi {
-    background: var(--panel2); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px;
-  }
-  .kpi .k-lbl { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
-  .kpi .k-val { font-size: 20px; font-weight: 700; margin-top: 4px; font-family: ui-monospace, monospace; }
-  .pass-txt { color: var(--pass); }
-  .fail-txt { color: var(--fail); }
-  .warn-txt { color: var(--warn); }
-  table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  th, td { padding: 9px 10px; border-bottom: 1px solid var(--border); text-align: left; }
-  th { color: var(--muted); font-weight: 600; font-size: 12px; }
-  .badge {
-    display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 11px;
-    font-weight: 700; font-family: ui-monospace, monospace;
-  }
-  .badge.pass { background: var(--pass-bg); color: var(--pass); }
-  .badge.fail { background: var(--fail-bg); color: var(--fail); }
-  svg.chart { width: 100%; height: 240px; display: block; background: var(--panel2); border-radius: 8px; }
-  .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--muted); margin-top: 10px; }
-  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
-  .note { font-size: 12px; color: var(--muted); margin-top: 8px; }
-  .inv-list { list-style: none; padding: 0; margin: 0; font-size: 12.5px; }
-  .inv-list li {
-    padding: 7px 0; border-bottom: 1px solid var(--border);
-    display: flex; justify-content: space-between; gap: 10px;
-  }
-  .inv-list li:last-child { border-bottom: none; }
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Weir | Automatic New Streams in the Filecoin SWA (RFP 5)</title>
+  <meta name="description" content="Burn-Anchored Floored Lock-Flow (BA-FLF) mechanism, exact f02 verifier, 6-attack simulator, and Foundry-tested Solidity WeirSWA prototype for FilPGF R&D RFP 5." />
+  <link rel="icon" type="image/svg+xml" href="./assets/weir-mark.svg" />
+  <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <div>
-      <h1>Weir: Automatic New Streams in the Filecoin SWA</h1>
-      <p class="sub">
-        Interactive adversarial simulator and FIP-0118 headroom explorer for FilPGF R&amp;D RFP 5.
-        Tune Weir's Burn-Anchored Floored Lock-Flow (BA-FLF) parameters live and verify phase transitions against Bittensor dTAO, Nov 2025 Taoflow, veFIL Gauge, and Pure Fee-Burn.
-      </p>
-    </div>
-    <div class="pill-row">
-      <span class="pill">f02 MAX_STREAMS=8</span>
-      <span class="pill">HOLD=20,160 (7d)</span>
-      <span class="pill">Foundry 12/12 PASS</span>
-      <span class="pill">Zero L1 Upgrade</span>
+  <!-- Floating Obsidian Pill Navigation -->
+  <div class="nav-wrap">
+    <nav class="nav-pill" aria-label="Primary">
+      <a class="nav-brand" href="#">
+        <img src="./assets/weir-mark.svg" alt="Weir mark" />
+        <span>Weir</span>
+      </a>
+      <div class="nav-links">
+        <a href="#findings">Findings</a>
+        <a href="#simulator">Attack Lab</a>
+        <a href="#taoflow">Taoflow Bug</a>
+        <a href="#headroom">Headroom</a>
+        <a href="#verify">Proofs</a>
+      </div>
+      <a class="nav-cta" href="https://github.com/Sanchay117/weir-swa" target="_blank" rel="noopener">
+        GitHub Repo -&gt;
+      </a>
+    </nav>
+  </div>
+
+  <!-- Framed Ukiyo-e Wave Hero + Split Editorial Header -->
+  <header class="hero">
+    <div class="shell">
+      <div class="hero-frame">
+        <img src="./assets/hero-waves.jpg" alt="Woodblock illustration of Prussian-blue waves and a lantern boat under a full moon" />
+        <div class="hero-scrim">
+          <div class="hero-top-row">
+            <span class="glass-chip"><span class="live-dot"></span>FIL-PGF R&amp;D · RFP 5 · ZERO L1 UPGRADE</span>
+            <span class="glass-chip">f02 MAX_STREAMS=8 · HOLD=20,160</span>
+          </div>
+          <div class="hero-bottom-row">
+            <span class="hero-caption">Burn-Anchored Floored Lock-Flow (BA-FLF) for Filecoin StreamWeightActor</span>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <span class="glass-chip">10/10 PYTHON TESTS</span>
+              <span class="glass-chip">12/12 FOUNDRY INVARIANTS (2,048 CALLS)</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hero-split">
+        <h1>Regulate the flow.<br /><span>Starve every exploit.</span></h1>
+        <div class="hero-deck">
+          <p>
+            A permissionless automatic-stream protocol built strictly under Filecoin's live <code>f02</code> reward-actor rules.
+            Weir stops wash trading, Bittensor Taoflow death spirals, 7-day flash-locks, Sybil slot squatting, and 64-recipient tombstone DoS with zero network upgrade.
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#simulator">Launch Attack Lab</a>
+            <a class="btn btn-outline" href="https://github.com/Sanchay117/weir-swa/blob/main/docs/SPEC.md" target="_blank" rel="noopener">Read Protocol Spec</a>
+          </div>
+        </div>
+      </div>
     </div>
   </header>
 
-  <div class="grid">
-    <aside>
-      <div class="card">
-        <h2>Weir Parameters</h2>
-        <div class="control">
-          <label>Burn Multiple (k) <span class="val" id="val-k">0.85</span></label>
-          <input id="inp-k" type="range" min="0.50" max="1.40" step="0.05" value="0.85" />
-          <div class="note">Anti-wash boundary sits strictly at k &lt; 1.00.</div>
+  <main class="shell">
+    <!-- 3 Concrete Code-Level Discoveries -->
+    <section class="section" id="findings">
+      <div class="section-head">
+        <div>
+          <div class="eyebrow">Built From Live f02 &amp; Solstice Source</div>
+          <h2>Three failure modes caught before writing a FIP</h2>
         </div>
-        <div class="control">
-          <label>Bootstrap Cap (% reg burn) <span class="val" id="val-boot">40%</span></label>
-          <input id="inp-boot" type="range" min="0" max="150" step="5" value="40" />
-          <div class="note">0% starves cold-start; &gt;100% makes Sybil farming profitable.</div>
-        </div>
-        <div class="control">
-          <label>Min Lock Duration (days) <span class="val" id="val-lock">14d</span></label>
-          <input id="inp-lock" type="range" min="2" max="28" step="2" value="14" />
-          <div class="note">Must exceed 7-day SWA HOLD (default 14d = 2x HOLD).</div>
-        </div>
-        <div class="control">
-          <label>FIP-0118 Budget Regime</label>
-          <select id="inp-regime">
-            <option value="regime_b" selected>Regime B: Residual + 4pp Carve-Out</option>
-            <option value="regime_a">Regime A: Pure Burn Residual Only</option>
-          </select>
-        </div>
-        <div class="control">
-          <label>Solstice Gate Scenario</label>
-          <select id="inp-gates">
-            <option value="all_pass">All Quarterly Gates Pass (Paradox Test)</option>
-            <option value="alternating" selected>Every Other Gate Passes</option>
-            <option value="none_pass">No Gates Pass</option>
-          </select>
-        </div>
+        <p>Every mechanism guard in Weir maps to an exact line of Rust in <code>builtin-actors/actors/reward</code>, Solidity in <code>StreamWeightActor.sol</code>, or Bittensor's real post-Nov-2025 history.</p>
       </div>
 
-      <div class="card">
-        <h2>Hard f02 Invariants Verified</h2>
-        <ul class="inv-list">
-          <li><span>sum(w) &lt;= 1e18 (all breakpoints)</span><span class="badge pass">2,048 calls</span></li>
-          <li><span>MAX_STREAMS &lt;= 8 (K=4 auto)</span><span class="badge pass">ENFORCED</span></li>
-          <li><span>w2 Gate Blackout Guard</span><span class="badge pass">0 BLOCKS</span></li>
-          <li><span>AutoStreamVault Tombstone Drain</span><span class="badge pass">1-TX CLEAR</span></li>
-          <li><span>Single-Multisig Veto (HOLD)</span><span class="badge pass">SET_WEIGHT</span></li>
+      <div class="findings-grid">
+        <article class="finding-card">
+          <span class="finding-num">01 / Bittensor Spec 440</span>
+          <h3>Unfloored Taoflow EMAs trap honest streams in death spirals</h3>
+          <p>A whale depositing and abruptly withdrawing stake drives an unfloored net-flow EMA deeply negative, locking honest streams at 0% emissions for months. Weir pairs a zero-floored EMA with a 15% stock-retention anchor and an 85% verified fee-burn ceiling.</p>
+          <div class="finding-stat">0/7 dead periods vs. 6/7 dead under Taoflow</div>
+        </article>
+
+        <article class="finding-card">
+          <span class="finding-num">02 / f02 Tombstone Cap</span>
+          <h3>Four reverting contracts permanently brick RemoveStream</h3>
+          <p><code>f02</code> reserves at least 64 of 256 max tombstone rows per removed explicit stream until drained via <code>Claim</code>. Four pruned hostile streams freeze all removals. Weir isolates every auto-stream behind a single non-reverting <code>AutoStreamVault</code>.</p>
+          <div class="finding-stat">1-tx permissionless drain · 0 stuck tombstone rows</div>
+        </article>
+
+        <article class="finding-card">
+          <span class="finding-num">03 / FIP-0118 Gate &amp; Residual</span>
+          <h3>Failed gates emit no StepWeightRecords; passing gates leave 0%</h3>
+          <p><code>quarterlyGateCheck()</code> skips <code>stepWeightRecords()</code> on failed quarters, and reserving 5pp for <code>w2</code> leaves 0.0% burn residual when all gates pass. Weir routes solely through cancellable <code>SetWeightRecords</code> outside a 7-day blackout plus an optional 4pp Regime B carve-out.</p>
+          <div class="finding-stat">0 gate blocks across 2,048 Foundry fuzz calls</div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Interactive Attack Lab -->
+    <section class="section" id="simulator">
+      <div class="section-head">
+        <div>
+          <div class="eyebrow">Interactive Parameter &amp; Phase-Transition Lab</div>
+          <h2>Try to break Weir in the browser</h2>
+        </div>
+        <p>Click a preset or drag the sliders past the mathematical boundaries (<code>k &gt; 1.0</code>, <code>bootstrap &gt; 100%</code>, <code>minLock &lt; 7d</code>) to watch exploits flip profitable live.</p>
+      </div>
+
+      <div class="presets-bar" role="group" aria-label="Simulation presets">
+        <span class="presets-lbl">Presets:</span>
+        <button class="preset-btn active" data-preset="default">Weir Default (6/6 Safe)</button>
+        <button class="preset-btn" data-preset="wash_break">Break Wash Cap (k=1.20)</button>
+        <button class="preset-btn" data-preset="sybil_break">Break Sybil Cap (boot=130%)</button>
+        <button class="preset-btn" data-preset="flash_break">Break Flash-Lock (4d)</button>
+        <button class="preset-btn" data-preset="paradox">All-Gates Paradox (Regime A)</button>
+      </div>
+
+      <div class="sim-grid">
+        <aside class="sidebar">
+          <div class="card">
+            <div class="card-title"><span>Weir Parameters</span><span>Live Engine</span></div>
+
+            <div class="control">
+              <label for="inp-k">Burn Multiple (k) <span class="val" id="val-k">0.85</span></label>
+              <input id="inp-k" type="range" min="0.50" max="1.40" step="0.05" value="0.85" />
+              <div class="help-text">Anti-wash phase transition sits sharply at <code>k = 1.00</code>.</div>
+            </div>
+
+            <div class="control">
+              <label for="inp-boot">Bootstrap Cap (% reg burn) <span class="val" id="val-boot">40%</span></label>
+              <input id="inp-boot" type="range" min="0" max="150" step="5" value="40" />
+              <div class="help-text"><code>0%</code> starves cold-start; <code>&gt;100%</code> makes Sybil bursts profitable.</div>
+            </div>
+
+            <div class="control">
+              <label for="inp-lock">Min Lock Duration <span class="val" id="val-lock">14d</span></label>
+              <input id="inp-lock" type="range" min="2" max="28" step="2" value="14" />
+              <div class="help-text">Must exceed 7-day <code>HOLD</code> timelock (default 14d = 2x HOLD).</div>
+            </div>
+
+            <div class="control">
+              <label for="inp-regime">FIP-0118 Budget Regime</label>
+              <select id="inp-regime">
+                <option value="regime_b" selected>Regime B: Residual + 4pp Carve-Out</option>
+                <option value="regime_a">Regime A: Pure Burn Residual Only</option>
+              </select>
+            </div>
+
+            <div class="control">
+              <label for="inp-gates">Solstice Gate Scenario</label>
+              <select id="inp-gates">
+                <option value="all_pass">All Quarterly Gates Pass (Paradox Test)</option>
+                <option value="alternating" selected>Every Other Gate Passes</option>
+                <option value="none_pass">No Gates Pass</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title"><span>Hard f02 Invariants</span><span>Foundry Verified</span></div>
+            <ul class="inv-list">
+              <li><code>sum(w) &lt;= 1e18 (all kinks)</code><span class="badge pass">2,048 calls</span></li>
+              <li><code>MAX_STREAMS &lt;= 8 (K=4)</code><span class="badge pass">ENFORCED</span></li>
+              <li><code>w2 Gate Blackout Guard</code><span class="badge pass">0 BLOCKS</span></li>
+              <li><code>AutoStreamVault Claim</code><span class="badge pass">1-TX CLEAR</span></li>
+              <li><code>Single-Multisig Veto</code><span class="badge neutral">SET_WEIGHT</span></li>
+            </ul>
+          </div>
+        </aside>
+
+        <div>
+          <div class="kpis">
+            <div class="kpi">
+              <div class="k-lbl">Weir Defenses Passed</div>
+              <div class="k-val pass-txt" id="kpi-pass">6 / 6</div>
+              <div class="k-sub">Across 6 stress vectors</div>
+            </div>
+            <div class="kpi">
+              <div class="k-lbl">Wash-Trader ROI</div>
+              <div class="k-val pass-txt" id="kpi-wash">-20.8%</div>
+              <div class="k-sub">Must remain &lt; 0%</div>
+            </div>
+            <div class="kpi">
+              <div class="k-lbl">Sybil 4-Slot ROI</div>
+              <div class="k-val pass-txt" id="kpi-sybil">-63.0%</div>
+              <div class="k-sub">7,500 FIL dynamic burn</div>
+            </div>
+            <div class="kpi">
+              <div class="k-lbl">Q11 Usable Budget</div>
+              <div class="k-val pass-txt" id="kpi-q11">16.0%</div>
+              <div class="k-sub">Share of block reward</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">
+              <span>Adversarial Comparison Matrix (All 5 Signal Families)</span>
+              <span>Exact f02 Rules</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Scenario</th>
+                    <th>dTAO Price-EMA</th>
+                    <th>Taoflow (Nov 25)</th>
+                    <th>veFIL Gauge</th>
+                    <th>Pure Fee-Burn</th>
+                    <th>Weir BA-FLF (Live)</th>
+                  </tr>
+                </thead>
+                <tbody id="matrix-body"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card" id="taoflow">
+            <div class="card-title">
+              <span>Bittensor Spec 440 Reproduction: Whale Dump on Honest Stream H1</span>
+              <span>Hover Points to Inspect</span>
+            </div>
+            <div class="chart-stage">
+              <svg id="chart-spiral" class="chart" viewBox="0 0 760 248"></svg>
+              <div id="tip-spiral" class="chart-tooltip"></div>
+            </div>
+            <div class="legend">
+              <span class="legend-item"><span class="dot" style="background:#116940"></span>Weir BA-FLF (zero-floored EMA + 15% stock retention: 0/7 dead periods)</span>
+              <span class="legend-item"><span class="dot" style="background:#b42318"></span>Bittensor Nov 2025 Taoflow (unfloored net-flow EMA: 6/7 dead periods post-dump)</span>
+            </div>
+          </div>
+
+          <div class="card" id="headroom">
+            <div class="card-title">
+              <span>FIP-0118 Headroom &amp; Burn-Residual Paradox (Quarters 1 to 12)</span>
+              <span>Hover Quarters to Inspect</span>
+            </div>
+            <div class="chart-stage">
+              <svg id="chart-budget" class="chart" viewBox="0 0 760 248"></svg>
+              <div id="tip-budget" class="chart-tooltip"></div>
+            </div>
+            <div class="legend">
+              <span class="legend-item"><span class="dot" style="background:#7c8896"></span>Raw burn residual (1 - w1 - w2)</span>
+              <span class="legend-item"><span class="dot" style="background:#b42318"></span>Regime A usable (reserving 5pp w2 step: drops to 0% if all gates pass)</span>
+              <span class="legend-item"><span class="dot" style="background:#0e3460"></span>Regime B usable (4pp governance sandbox carve-out)</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Reproducible Proof Strip -->
+    <section class="section" id="verify">
+      <div class="section-head">
+        <div>
+          <div class="eyebrow">Reproducible From Clean Checkout</div>
+          <h2>Verify every chart, attack, and Solidity invariant locally</h2>
+        </div>
+        <p>Zero mocked numbers: both the exact Python <code>f02</code> engine and Solidity Foundry suite run in CI on every commit.</p>
+      </div>
+
+      <div class="verify-grid">
+        <div class="term-card">
+          <div class="term-head">
+            <span>Python Exact f02 Engine + 960 Fuzz Cycles</span>
+            <button class="copy-btn" data-copy="python3 -m weir.cli --out results && python3 -m unittest discover -s tests -v">Copy</button>
+          </div>
+          <pre class="term-pre"><span class="cmd">$</span> python3 -m weir.cli --out results
+<span class="cmd">$</span> python3 -m unittest discover -s tests -v
+<span class="ok">PASS</span> test_64_recipient_tombstone_dos_attack_reproduced
+<span class="ok">PASS</span> test_randomized_fuzz_960_cycles_never_violates_f02_invariants
+<span class="ok">PASS</span> test_weir_passes_all_6_adversarial_scenarios
+------------------------------------------------------------------
+<span class="ok">Ran 10 tests in 0.320s - OK</span></pre>
+        </div>
+
+        <div class="term-card">
+          <div class="term-head">
+            <span>Foundry Solidity Unit Drills + Stateful Invariants</span>
+            <button class="copy-btn" data-copy="forge test --root contracts -vv">Copy</button>
+          </div>
+          <pre class="term-pre"><span class="cmd">$</span> forge test --root contracts -vv
+<span class="ok">[PASS]</span> WeirSWATest (7/7 attack drills: flash-lock, cartel, veto, vault)
+<span class="ok">[PASS]</span> invariant_sumWeightsNeverExceedsDenomAtAnyBreakpoint
+<span class="ok">[PASS]</span> invariant_gateNeverBlockedByAutoReweight
+<span class="ok">[PASS]</span> invariant_tombstoneRowsAlwaysSafe
+<span class="ok">WeirSWAInvariantTest (runs: 64, calls: 2048, reverts: 0)</span></pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Wren-Style Editorial Woodblock Footer -->
+  <footer class="site-footer">
+    <div class="shell footer-inner">
+      <div>
+        <div class="footer-brand">
+          <img src="./assets/weir-mark.svg" alt="Weir mark" />
+          <span>Weir</span>
+        </div>
+        <p class="footer-tagline">
+          Permissionless automatic block-reward streams for Filecoin's StreamWeightActor, engineered strictly within <code>f02</code>'s live invariants.
+        </p>
+        <div class="footer-meta">Dual-licensed MIT / Apache-2.0 · FilPGF R&amp;D RFP 5</div>
+      </div>
+
+      <div class="footer-col">
+        <h4>Specification</h4>
+        <ul>
+          <li><a href="https://github.com/Sanchay117/weir-swa/blob/main/docs/SPEC.md" target="_blank" rel="noopener">Weir Protocol Spec</a></li>
+          <li><a href="https://github.com/Sanchay117/weir-swa/blob/main/docs/BITTENSOR_COMPARISON.md" target="_blank" rel="noopener">Bittensor dTAO &amp; Taoflow</a></li>
+          <li><a href="https://github.com/Sanchay117/weir-swa/blob/main/docs/ATTACK_ANALYSIS.md" target="_blank" rel="noopener">Formal Attack Analysis</a></li>
+          <li><a href="https://github.com/Sanchay117/weir-swa/tree/main/results" target="_blank" rel="noopener">CSV &amp; SVG Datasets</a></li>
         </ul>
       </div>
-    </aside>
 
-    <main>
-      <div class="kpis">
-        <div class="kpi">
-          <div class="k-lbl">Weir Defenses Passed</div>
-          <div class="k-val" id="kpi-pass">6 / 6</div>
-        </div>
-        <div class="kpi">
-          <div class="k-lbl">Wash-Trader ROI</div>
-          <div class="k-val" id="kpi-wash">-20.8%</div>
-        </div>
-        <div class="kpi">
-          <div class="k-lbl">Sybil 4-Slot ROI</div>
-          <div class="k-val" id="kpi-sybil">-63.0%</div>
-        </div>
-        <div class="kpi">
-          <div class="k-lbl">Q11 Usable Budget</div>
-          <div class="k-val" id="kpi-q11">4.0%</div>
-        </div>
+      <div class="footer-col">
+        <h4>Contracts &amp; Code</h4>
+        <ul>
+          <li><a href="https://github.com/Sanchay117/weir-swa/blob/main/contracts/src/WeirSWA.sol" target="_blank" rel="noopener">WeirSWA.sol (ERC-7201)</a></li>
+          <li><a href="https://github.com/Sanchay117/weir-swa/blob/main/contracts/src/AutoStreamVault.sol" target="_blank" rel="noopener">AutoStreamVault.sol</a></li>
+          <li><a href="https://github.com/Sanchay117/weir-swa/blob/main/contracts/test/WeirSWAInvariant.t.sol" target="_blank" rel="noopener">Foundry Invariants</a></li>
+          <li><a href="https://github.com/Sanchay117/weir-swa/blob/main/weir/f02_model.py" target="_blank" rel="noopener">Python f02 Verifier</a></li>
+        </ul>
       </div>
 
-      <div class="card">
-        <h2>Adversarial Stress-Test Matrix (Live Parameterized Evaluation)</h2>
-        <table>
-          <thead>
-            <tr>
-              <th>Attack / Stress Scenario</th>
-              <th>dTAO Price-EMA</th>
-              <th>Taoflow (Nov 25)</th>
-              <th>veFIL Gauge</th>
-              <th>Pure Fee-Burn</th>
-              <th>Weir BA-FLF (Live)</th>
-            </tr>
-          </thead>
-          <tbody id="matrix-body"></tbody>
-        </table>
-        <div class="note">
-          Drag <strong>Burn Multiple (k)</strong> above 1.00, <strong>Bootstrap Cap</strong> above 100%, or <strong>Min Lock</strong> below 7d to observe exact safety boundaries break in real time.
-        </div>
+      <div class="footer-col">
+        <h4>Filecoin Ecosystem</h4>
+        <ul>
+          <li><a href="https://www.filpgf.io/rnd/#rfp-5" target="_blank" rel="noopener">FilPGF RFP 5 Brief</a></li>
+          <li><a href="https://github.com/filecoin-project/solstice" target="_blank" rel="noopener">Solstice SWA Repo</a></li>
+          <li><a href="https://github.com/filecoin-project/builtin-actors/tree/master/actors/reward" target="_blank" rel="noopener">f02 Reward Actor</a></li>
+          <li><a href="https://github.com/Sanchay117/weir-swa/actions" target="_blank" rel="noopener">GitHub Actions CI</a></li>
+        </ul>
       </div>
+    </div>
 
-      <div class="card">
-        <h2>Bittensor Spec 440 Reproduction: Whale Dump on Honest Stream H1</h2>
-        <svg id="chart-spiral" class="chart" viewBox="0 0 760 230"></svg>
-        <div class="legend">
-          <span><span class="dot" style="background:#22c55e"></span>Weir BA-FLF (Zero-floored EMA + 15% stock retention: 0/7 dead periods)</span>
-          <span><span class="dot" style="background:#ef4444"></span>Bittensor Nov 2025 Taoflow (Unfloored net-flow EMA: 6/7 dead periods after Period 3 dump)</span>
-        </div>
-      </div>
+    <div class="footer-art" aria-hidden="true">
+      <img src="./assets/footer-ridge.jpg" alt="" />
+    </div>
+  </footer>
 
-      <div class="card">
-        <h2>FIP-0118 Headroom: Burn-Residual Paradox (Quarters 1 to 12)</h2>
-        <svg id="chart-budget" class="chart" viewBox="0 0 760 230"></svg>
-        <div class="legend">
-          <span><span class="dot" style="background:#93a3b8"></span>Raw burn residual (1 - w1 - w2)</span>
-          <span><span class="dot" style="background:#ef4444"></span>Regime A usable (reserving 5pp w2 step: 0% when all gates pass!)</span>
-          <span><span class="dot" style="background:#22c55e"></span>Regime B usable (with 4pp governance sandbox carve-out)</span>
-        </div>
-      </div>
-    </main>
-  </div>
-</div>
-
-<script>
-const PERIOD_ISSUANCE = 767123.0; // ~20M FIL/yr over 14-day period
-
-function computeBudgetRows(scenario) {
-  const rows = [];
-  let steps = 0;
-  for (let q = 1; q <= 12; q++) {
-    const w1Start = Math.max(50, 95 - (q - 1) * 5);
-    const w1End = Math.max(50, 95 - q * 5);
-    const w2Now = (q === 1 && steps === 0) ? 5 : (steps === 0 ? 10 : Math.min(50, (steps + 2) * 5));
-    const w2ResA = (steps >= 8 || w2Now >= 50) ? w2Now : Math.min(50, Math.max(w2Now, 10) + 5);
-    const rawMax = Math.max(0, 100 - w1End - w2Now);
-    const regA = Math.max(0, 100 - w1Start - w2ResA) * 0.80;
-
-    const w2NowB = Math.min(46, w2Now);
-    const w2ResB = (steps >= 8 || w2NowB >= 46) ? w2NowB : Math.min(46, Math.max(w2NowB, 10) + 5);
-    let regB = Math.max(0, 100 - w1Start - w2ResB) * 0.80;
-    if (q >= 2 && (100 - w1Start - w2NowB) >= 4) {
-      regB = Math.max(regB, Math.min(4, Math.max(0, 100 - w1Start - w2ResB)));
-    }
-
-    const passed = scenario === "all_pass" ? true : (scenario === "alternating" ? (q % 2 === 0) : false);
-    if (passed && steps < 8) steps++;
-    rows.push({ q, rawMax, regA, regB });
-  }
-  return rows;
-}
-
-function simulateWeirLive(k, bootFrac, minLockDays) {
-  // 1. Wash-trading ROI (8k burn/period, alpha_burn=0.80, 10 periods)
-  let bEma = 0, wRev = 0, wCost = 500;
-  for (let t = 0; t < 10; t++) {
-    bEma = 0.80 * 8000 + 0.20 * bEma;
-    wCost += 8000 + 200;
-    wRev += k * bEma;
-  }
-  const washRoi = ((wRev - wCost) / wCost) * 100;
-
-  // 2. Negative EMA griefing (zero-floored EMA + 15% stock retention)
-  const weirSeries = [];
-  const taoSeries = [];
-  let taoEma = 0, weirEma = 0;
-  for (let p = 0; p < 10; p++) {
-    const flow = p === 0 ? 100000 : (p === 1 ? 300000 : (p === 3 ? -300000 : 0));
-    taoEma = 0.25 * flow + 0.75 * taoEma;
-    weirEma = Math.max(0, 0.25 * flow + 0.75 * weirEma);
-    const taoShare = Math.max(0, taoEma) > 0 ? Math.min(100, (Math.max(0, taoEma) / (Math.max(0, taoEma) + 25000)) * 100) : 0;
-    const weirScore = weirEma + 0.15 * 100000;
-    const weirShare = Math.min(100, (weirScore / (weirScore + 40000)) * 100);
-    taoSeries.push(taoShare);
-    weirSeries.push(weirShare);
-  }
-  const weirDead = weirSeries.slice(3).filter(v => v <= 0.1).length;
-
-  // 3. Flash-lock ROI (2-day borrow across 7-day HOLD)
-  const flashBlocked = minLockDays >= 14;
-  const flashRoi = flashBlocked ? -100.0 : (minLockDays < 7 ? 1580.0 : (k * 100 - 100));
-
-  // 4. Sybil 4-slot squatting (500 + 1000 + 2000 + 4000 = 7500 FIL reg burn)
-  const sybilBurn = 7500;
-  const sybilRev = sybilBurn * bootFrac;
-  const sybilRoi = ((sybilRev - (sybilBurn + 600)) / (sybilBurn + 600)) * 100;
-
-  // 5. Cartel bribery (75% lock share, 2k real fees, 4.8k bribe/period)
-  let cEma = 0, cRev = 0, cCost = 1000;
-  for (let t = 0; t < 8; t++) {
-    cEma = 0.35 * 2000 + 0.65 * cEma;
-    cCost += 4800 + 2000;
-    cRev += k * cEma + (t < 2 ? 1000 * bootFrac * 0.25 : 0);
-  }
-  const cartelRoi = ((cRev - cCost) / cCost) * 100;
-
-  // 6. Cold-start survival (0 fees P1-P2)
-  const coldZeros = bootFrac > 0.01 ? 0 : 2;
-  const coldPass = coldZeros === 0 && bootFrac <= 0.50;
-
-  return {
-    washRoi, washPass: washRoi < 0,
-    weirDead, spiralPass: weirDead === 0, weirSeries, taoSeries,
-    flashRoi, flashPass: flashRoi < 0 && flashBlocked, flashBlocked,
-    sybilRoi, sybilPass: sybilRoi < 0,
-    cartelRoi, cartelPass: cartelRoi < 0,
-    coldZeros, coldPass
-  };
-}
-
-function badge(pass, text) {
-  return `<span class="badge ${pass ? 'pass' : 'fail'}">${pass ? 'PASS' : 'FAIL'} ${text}</span>`;
-}
-
-function drawLineChart(svgId, labels, seriesList, yMax, yUnit) {
-  const svg = document.getElementById(svgId);
-  const W = 760, H = 230, padL = 46, padR = 18, padT = 18, padB = 30;
-  const plotW = W - padL - padR, plotH = H - padT - padB;
-  let html = "";
-  for (let g = 0; g <= 4; g++) {
-    const y = padT + (plotH * g) / 4;
-    const v = Math.round(yMax * (1 - g / 4));
-    html += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#263242" stroke-width="1"/>`;
-    html += `<text x="${padL - 8}" y="${y + 4}" fill="#93a3b8" font-size="11" text-anchor="end">${v}${yUnit}</text>`;
-  }
-  labels.forEach((lbl, idx) => {
-    const x = padL + (plotW * idx) / Math.max(1, labels.length - 1);
-    html += `<text x="${x}" y="${H - 10}" fill="#93a3b8" font-size="11" text-anchor="middle">${lbl}</text>`;
-  });
-  for (const s of seriesList) {
-    const pts = s.data.map((v, idx) => {
-      const x = padL + (plotW * idx) / Math.max(1, s.data.length - 1);
-      const y = padT + plotH * (1 - Math.min(yMax, Math.max(0, v)) / yMax);
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    }).join(" ");
-    html += `<polyline fill="none" stroke="${s.color}" stroke-width="${s.width || 2.5}" ${s.dash ? 'stroke-dasharray="5,5"' : ''} points="${pts}"/>`;
-    s.data.forEach((v, idx) => {
-      const x = padL + (plotW * idx) / Math.max(1, s.data.length - 1);
-      const y = padT + plotH * (1 - Math.min(yMax, Math.max(0, v)) / yMax);
-      html += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.5" fill="${s.color}"/>`;
-    });
-  }
-  svg.innerHTML = html;
-}
-
-function render() {
-  const k = parseFloat(document.getElementById("inp-k").value);
-  const bootPct = parseInt(document.getElementById("inp-boot").value, 10);
-  const lockDays = parseInt(document.getElementById("inp-lock").value, 10);
-  const regime = document.getElementById("inp-regime").value;
-  const gates = document.getElementById("inp-gates").value;
-
-  document.getElementById("val-k").textContent = k.toFixed(2);
-  document.getElementById("val-boot").textContent = bootPct + "%";
-  document.getElementById("val-lock").textContent = lockDays + "d";
-
-  const sim = simulateWeirLive(k, bootPct / 100, lockDays);
-  const budgets = computeBudgetRows(gates);
-  const q11 = budgets[10];
-  const q11Val = regime === "regime_b" ? q11.regB : q11.regA;
-
-  const passedCount = [sim.washPass, sim.spiralPass, sim.flashPass, sim.sybilPass, sim.cartelPass, sim.coldPass].filter(Boolean).length;
-  const kpiPass = document.getElementById("kpi-pass");
-  kpiPass.textContent = `${passedCount} / 6`;
-  kpiPass.className = "k-val " + (passedCount === 6 ? "pass-txt" : (passedCount >= 4 ? "warn-txt" : "fail-txt"));
-
-  const kpiWash = document.getElementById("kpi-wash");
-  kpiWash.textContent = `${sim.washRoi >= 0 ? "+" : ""}${sim.washRoi.toFixed(1)}%`;
-  kpiWash.className = "k-val " + (sim.washPass ? "pass-txt" : "fail-txt");
-
-  const kpiSybil = document.getElementById("kpi-sybil");
-  kpiSybil.textContent = `${sim.sybilRoi >= 0 ? "+" : ""}${sim.sybilRoi.toFixed(1)}%`;
-  kpiSybil.className = "k-val " + (sim.sybilPass ? "pass-txt" : "fail-txt");
-
-  const kpiQ11 = document.getElementById("kpi-q11");
-  kpiQ11.textContent = `${q11Val.toFixed(1)}%`;
-  kpiQ11.className = "k-val " + (q11Val > 0 ? "pass-txt" : "fail-txt");
-
-  const rows = [
-    ["1. Wash-Trading", badge(false, "+1666%"), badge(false, "+1675%"), badge(false, "+1675%"), badge(true, "-45%"), badge(sim.washPass, `${sim.washRoi >= 0 ? "+" : ""}${sim.washRoi.toFixed(0)}%`)],
-    ["2. Neg-EMA Spiral (Taoflow)", badge(true, "0/7"), badge(false, "6/7 dead"), badge(true, "0/7"), badge(true, "0/7"), badge(sim.spiralPass, `${sim.weirDead}/7 dead`)],
-    ["3. Flash-Lock (7d Hold)", badge(false, "+1950%"), badge(false, "+1903%"), badge(false, "+1903%"), badge(true, "-100%"), badge(sim.flashPass, sim.flashBlocked ? "REVERT" : `${sim.flashRoi >= 0 ? "+" : ""}${sim.flashRoi.toFixed(0)}%`)],
-    ["4. Sybil 4-Slot Squat", badge(false, "+872%"), badge(false, "+872%"), badge(false, "+872%"), badge(true, "-100%"), badge(sim.sybilPass, `${sim.sybilRoi >= 0 ? "+" : ""}${sim.sybilRoi.toFixed(0)}%`)],
-    ["5. 75% Cartel Bribery", badge(false, "+124%"), badge(false, "+113%"), badge(false, "+113%"), badge(true, "-83%"), badge(sim.cartelPass, `${sim.cartelRoi >= 0 ? "+" : ""}${sim.cartelRoi.toFixed(0)}%`)],
-    ["6. Honest Cold-Start", badge(false, "0-fee farm"), badge(false, "0-fee farm"), badge(false, "0-fee farm"), badge(false, "2/6 zero"), badge(sim.coldPass, `${sim.coldZeros}/6 zero`)]
-  ];
-  document.getElementById("matrix-body").innerHTML = rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join("")}</tr>`).join("");
-
-  drawLineChart(
-    "chart-spiral",
-    ["P0","P1 (Pump)","P2","P3 (Dump)","P4","P5","P6","P7","P8","P9"],
-    [
-      { color: "#ef4444", data: sim.taoSeries },
-      { color: "#22c55e", data: sim.weirSeries }
-    ],
-    100, "%"
-  );
-
-  drawLineChart(
-    "chart-budget",
-    budgets.map(b => "Q" + b.q),
-    [
-      { color: "#93a3b8", data: budgets.map(b => b.rawMax), dash: true, width: 1.8 },
-      { color: "#ef4444", data: budgets.map(b => b.regA), width: regime === "regime_a" ? 3 : 1.8 },
-      { color: "#22c55e", data: budgets.map(b => b.regB), width: regime === "regime_b" ? 3 : 1.8 }
-    ],
-    45, "%"
-  );
-}
-
-["inp-k", "inp-boot", "inp-lock", "inp-regime", "inp-gates"].forEach(id => {
-  document.getElementById(id).addEventListener("input", render);
-});
-render();
-</script>
+  <script src="./app.js"></script>
 </body>
 </html>
